@@ -162,6 +162,50 @@ typedef struct node_init_declarator node_init_declarator_t;
 typedef struct node_param_declaration node_param_declaration_t;
 typedef node_param_declaration_t* node_param_decl_ptr;
 NEW_LIST(node_param_decl_ptr);
+typedef struct node_member_declaration node_member_declaration_t;
+typedef node_member_declaration_t* node_member_decl_ptr;
+NEW_LIST(node_member_decl_ptr);
+
+typedef enum base_type {
+	type_void,
+	type_char,
+	type_int,
+	type_struct,
+	type_union,
+} base_type;
+
+typedef enum prefix_type {
+	prefix_static,
+	prefix_const,
+} prefix_type;
+
+typedef struct type_prefix {
+	prefix_type type;
+} type_prefix_t;
+NEW_LIST(type_prefix_t);
+
+typedef enum suffix_type {
+	suffix_ptr,
+	suffix_array,
+} suffix_type;
+
+typedef struct type_suffix {
+	suffix_type type;
+	bool has_assign_expr_node;
+	node_assign_expr_t *assign_expr_node;
+} type_suffix_t;
+NEW_LIST(type_suffix_t);
+
+typedef struct type {
+	size_t size;
+	size_t align;
+	bool has_prefixes;
+	LIST(type_prefix_t) prefixes;
+	bool has_suffixes;
+	LIST(type_suffix_t) suffixes;
+	base_type base;
+	LIST(node_member_decl_ptr) member_declaration_nodes;
+} type_t;
 
 typedef struct node_declaration {
 	bool has_init_declarator;
@@ -174,6 +218,11 @@ typedef struct node_init_declarator {
 	token_t token;
 	node_assign_expr_t *initializer_node;
 } node_init_declarator_t;
+
+typedef struct node_member_declaration {
+	type_t type;
+	token_t token;
+} node_member_declaration_t;
 
 typedef struct node_param_declaration {
 	token_t token;
