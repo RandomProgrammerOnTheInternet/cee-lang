@@ -60,14 +60,57 @@ typedef struct node_relat_expr node_relat_expr_t;
 typedef struct node_equal_expr node_equal_expr_t;
 typedef struct node_assign_expr node_assign_expr_t;
 typedef struct node_compound_statement node_compound_statement_t;
+typedef struct node_member_declaration node_member_declaration_t;
+typedef node_member_declaration_t* node_member_decl_ptr;
+NEW_LIST(node_member_decl_ptr);
 
-// functions and variables
+typedef enum base_type {
+	type_void,
+	type_char,
+	type_int,
+	type_struct,
+	type_union,
+} base_type;
+
+typedef enum prefix_type {
+	prefix_static,
+	prefix_const,
+} prefix_type;
+
+typedef struct type_prefix {
+	prefix_type type;
+} type_prefix_t;
+NEW_LIST(type_prefix_t);
+
+typedef enum suffix_type {
+	suffix_ptr,
+	suffix_array,
+} suffix_type;
+
+typedef struct type_suffix {
+	suffix_type type;
+	bool has_assign_expr_node;
+	node_assign_expr_t *assign_expr_node;
+} type_suffix_t;
+NEW_LIST(type_suffix_t);
+
+typedef struct type {
+	size_t size;
+	size_t align;
+	bool has_prefixes;
+	LIST(type_prefix_t) prefixes;
+	bool has_suffixes;
+	LIST(type_suffix_t) suffixes;
+	base_type base;
+	LIST(node_member_decl_ptr) member_declaration_nodes;
+} type_t;
+
 typedef struct obj {
+	type_t type;
 	bool is_fn;
 	token_t token;
 	size_t stack_offset;
 } obj_t;
-
 typedef struct node_int_lit {
 	token_t token;
 } node_int_lit_t;
@@ -162,51 +205,8 @@ typedef struct node_init_declarator node_init_declarator_t;
 typedef struct node_param_declaration node_param_declaration_t;
 typedef node_param_declaration_t* node_param_decl_ptr;
 NEW_LIST(node_param_decl_ptr);
-typedef struct node_member_declaration node_member_declaration_t;
-typedef node_member_declaration_t* node_member_decl_ptr;
-NEW_LIST(node_member_decl_ptr);
 
-typedef enum base_type {
-	type_void,
-	type_char,
-	type_int,
-	type_struct,
-	type_union,
-} base_type;
-
-typedef enum prefix_type {
-	prefix_static,
-	prefix_const,
-} prefix_type;
-
-typedef struct type_prefix {
-	prefix_type type;
-} type_prefix_t;
-NEW_LIST(type_prefix_t);
-
-typedef enum suffix_type {
-	suffix_ptr,
-	suffix_array,
-} suffix_type;
-
-typedef struct type_suffix {
-	suffix_type type;
-	bool has_assign_expr_node;
-	node_assign_expr_t *assign_expr_node;
-} type_suffix_t;
-NEW_LIST(type_suffix_t);
-
-typedef struct type {
-	size_t size;
-	size_t align;
-	bool has_prefixes;
-	LIST(type_prefix_t) prefixes;
-	bool has_suffixes;
-	LIST(type_suffix_t) suffixes;
-	base_type base;
-	LIST(node_member_decl_ptr) member_declaration_nodes;
-} type_t;
-
+// functions and variables
 typedef struct node_declaration {
 	bool has_init_declarator;
 	size_t stack_offset;
@@ -215,6 +215,7 @@ typedef struct node_declaration {
 
 typedef struct node_init_declarator {
 	bool has_initializer;
+	type_t type;
 	token_t token;
 	node_assign_expr_t *initializer_node;
 } node_init_declarator_t;
@@ -300,7 +301,9 @@ typedef struct node_compound_statement {
 
 typedef struct node_fn_def {
 	bool has_parameter_list;
+	type_t type;
 	token_t token;
+	size_t stack_offset;
 	LIST(node_param_decl_ptr) parameter_declaration_nodes;
 	node_compound_statement_t *compound_statement_node;
 } node_fn_def_t;

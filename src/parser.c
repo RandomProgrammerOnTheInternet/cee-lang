@@ -97,17 +97,24 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	--*i;
 	LIST_APPEND(curr_scope.objs, fn);
 	node_fn_def_t *fn_def = malloc(sizeof(node_fn_def_t));
+	node_compound_statement_t *comp = parse_compound_statement(tokens, i);
+	size_t stack_offset = 0;
+	for(size_t j = 0; j < comp->block_item_nodes.length; j++) {
+		if(comp->block_item_nodes.value[j]->type == node_declaration) {
+			stack_offset += comp->block_item_nodes.value[j]->declaration_node->stack_offset;
+		}
+	}
 	*fn_def = (node_fn_def_t) {
 		.has_parameter_list = false,
 		.token = fn.token,
-		.compound_statement_node = parse_compound_statement(tokens, i)
+		.stack_offset = stack_offset,
+		.compound_statement_node = comp
 	};
 
 	tree_offset--;
 	LOG(PRN_GRN, "end");
 	return fn_def;
 }
-
 
 obj_t parse_var(LIST(token_t) tokens, size_t *i) {
 	LOG(PRN_GRN, "start");

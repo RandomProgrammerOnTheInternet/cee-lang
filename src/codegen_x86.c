@@ -139,6 +139,7 @@ void generate_fn_def(node_fn_def_t node) {
 	print("%s:\n", node.token.value);
 	print("\tpush rbp\n");
 	print("\tmov rbp, rsp\n");
+	print("\tsub rsp, %zu\n", node.stack_offset);
 	generate_compound_statement(*node.compound_statement_node);
 
 	LOG(PRN_YLW, "end");
@@ -310,7 +311,7 @@ void generate_return(node_return_t node) {
 
 	generate_expr(*node.expr_node);	
 	mov("edi", "eax");
-	print("\tpop rbp\n");
+	print("\tleave\n");
 	print("\tret\n");
 
 	LOG(PRN_YLW, "end");
