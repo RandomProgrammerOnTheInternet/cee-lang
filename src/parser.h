@@ -64,6 +64,8 @@ typedef struct node_member_declaration node_member_declaration_t;
 typedef node_member_declaration_t* node_member_decl_ptr;
 NEW_LIST(node_member_decl_ptr);
 
+/* ===| TYPES |=== */
+
 typedef enum base_type {
 	type_void,
 	type_char,
@@ -111,6 +113,7 @@ typedef struct obj {
 	token_t token;
 	size_t stack_offset;
 } obj_t;
+
 typedef struct node_int_lit {
 	token_t token;
 } node_int_lit_t;
@@ -209,13 +212,13 @@ NEW_LIST(node_param_decl_ptr);
 // functions and variables
 typedef struct node_declaration {
 	bool has_init_declarator;
+	type_t type;
 	size_t stack_offset;
 	node_init_declarator_t *init_declarator_node;
 } node_declaration_t;
 
 typedef struct node_init_declarator {
 	bool has_initializer;
-	type_t type;
 	token_t token;
 	node_assign_expr_t *initializer_node;
 } node_init_declarator_t;
@@ -354,5 +357,6 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i);
 
 bool identifier_is_var(token_t token);
 bool identifier_is_fn(token_t token);
+bool identifier_is_type(token_t token);
 
 #endif // PARSER_H

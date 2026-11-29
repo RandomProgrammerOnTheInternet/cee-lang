@@ -5,7 +5,7 @@
 #define expect(tok) \
 do { \
 	if(tokens.value[*i].type != tok) { \
-		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i + 1].value); \
+		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value); \
 		exit(1); \
 	} \
 	++*i; \
@@ -18,6 +18,22 @@ LIST(scope_t) scopes;
 #define curr_scope scopes.value[scopes.length - 1]
 FILE *tree;
 size_t tree_offset = 0;
+
+const type_t CHAR_TYPE = (type_t) {
+	.size = 1,
+	.align = 1,
+	.has_prefixes = false,
+	.has_suffixes = false,
+	.base = type_char
+};
+
+const type_t INT_TYPE = (type_t) {
+	.size = 4,
+	.align = 4,
+	.has_prefixes = false,
+	.has_suffixes = false,
+	.base = type_int
+};
 
 void print_offset() {
 	for(size_t i = 0; i < tree_offset; i++) {
@@ -597,6 +613,7 @@ node_block_item_t *parse_block_item(LIST(token_t) tokens, size_t *i) {
 	node_block_item_t *node = malloc(sizeof(node_block_item_t));
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
 	switch(tokens.value[*i].type) {
+	case token_keyword_char:
 	case token_keyword_int:
 		*node = (node_block_item_t) {
 			.type = node_declaration,
@@ -896,33 +913,51 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "declaration\n");
 
 	node_declaration_t *node = malloc(sizeof(node_declaration_t));
-	expect(token_keyword_int);
+	type_t type;
+	switch(tokens.value[*i].type) {
+	case token_keyword_char:
+		type = CHAR_TYPE;
+		break;
+	case token_keyword_int:
+		type = INT_TYPE;
+		break;
+	default:
+		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+		exit(1);
+	}
+	LOG(PRN_GRN, "char: %zu, int %zu", CHAR_TYPE.size, INT_TYPE.size);
+	++*i;
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
 	if(tokens.value[*i].type != token_identifier) {
 		LOG(PRN_GRN, "tokens.value[*i].type != token_identifier");
 		*node = (node_declaration_t) {
-			.has_init_declarator = false
+			.has_init_declarator = false,
+			.type = type
 		};
 	}
 	else {
 		LOG(PRN_GRN, "tokens.value[*i].type == token_identifier");
-		stack_size += 4;
+		stack_size += type.size;
 		*node = (node_declaration_t) {
 			.has_init_declarator = true,
 			.stack_offset = stack_size,
-			.init_declarator_node = parse_init_declarator(tokens, i)
+			.init_declarator_node = parse_init_declarator(tokens, i),
+			.type = type
 		};
 		obj_t var = (obj_t) {
 			.is_fn = false,
 			.stack_offset = stack_size,
-			.token = node->init_declarator_node->token
+			.token = node->init_declarator_node->token,
+			.type = type
 		};
 		LOG(PRN_GRN, "%s", var.token.value);
+		LOG(PRN_GRN, "%zu", var.stack_offset);
+		LOG(PRN_GRN, "%zu", var.type.size);
 		LIST_APPEND(curr_scope.objs, var);
 	}
-	++*i;
 	if(tokens.value[*i].type != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+		exit(1);
 	}
 
 	tree_offset--;
@@ -951,6 +986,7 @@ node_init_declarator_t *parse_init_declarator(LIST(token_t) tokens, size_t *i) {
 			.token = tokens.value[*i - 2],
 			.initializer_node = parse_assign_expr(tokens, i)
 		};
+		++*i;
 	}
 	
 	tree_offset--;
@@ -986,5 +1022,15 @@ bool identifier_is_fn(token_t token) {
 	}
 	LOG(PRN_GRN, "identifier %s is not fn", token.value);
 	LOG(PRN_GRN, "end");
+	return false;
+}
+
+bool identifier_is_type(token_t token) {
+	LOG(PRN_GRN, "start");
+	switch(token.type) {
+	case token_keyword_char: [[fallthrough]];
+	case token_keyword_int:
+		return true;
+	}
 	return false;
 }
