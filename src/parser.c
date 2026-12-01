@@ -2,7 +2,7 @@
 
 #define peek(tok) tokens.value[*i + 1].type == tok
 
-#define expect(tok) \
+#define consume(tok) \
 do { \
 	if(tokens.value[*i].type != tok) { \
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value); \
@@ -10,8 +10,6 @@ do { \
 	} \
 	++*i; \
 } while(0);
-
-#define consume(tok) tokens.value[*i].type == tok ? ++*i : 0
 
 size_t stack_size = 0;
 LIST(scope_t) scopes;
@@ -22,6 +20,7 @@ size_t tree_offset = 0;
 const type_t CHAR_TYPE = (type_t) {
 	.size = 1,
 	.align = 1,
+	.rank = 1,
 	.has_prefixes = false,
 	.has_suffixes = false,
 	.base = type_char
@@ -30,6 +29,7 @@ const type_t CHAR_TYPE = (type_t) {
 const type_t INT_TYPE = (type_t) {
 	.size = 4,
 	.align = 4,
+	.rank = 3,
 	.has_prefixes = false,
 	.has_suffixes = false,
 	.base = type_int
@@ -97,7 +97,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	stack_size = 0;
 	++*i;
-	expect(token_keyword_int);
+	consume(token_keyword_int);
 	fprintf(tree, "fn: %s\n", tokens.value[*i].value);
 	if(identifier_is_fn(tokens.value[*i]) || identifier_is_var(tokens.value[*i])) {
 		LOG(PRN_GRN, "ERROR");
@@ -107,9 +107,9 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	fn.is_fn = true;
 	fn.token = tokens.value[*i];
 	++*i;
-	expect(token_op_left_paren);
-	expect(token_op_right_paren);
-	expect(token_op_left_curly_brace);
+	consume(token_op_left_paren);
+	consume(token_op_right_paren);
+	consume(token_op_left_curly_brace);
 	--*i;
 	LIST_APPEND(curr_scope.objs, fn);
 	node_fn_def_t *fn_def = malloc(sizeof(node_fn_def_t));
@@ -294,6 +294,47 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 	}
 }
 
+node_unary_expr_t *parse_unary_expr(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "unary_expr\n");
+	node_unary_expr_t *node = malloc(sizeof(node_unary_expr_t));
+	// TODO: add switch here
+	*node = (node_unary_expr_t) {
+		.type = node_post_expr,
+		.post_expr_node = parse_post_expr(tokens, i)
+	};
+	return node;
+}
+
+node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "cast_expr\n");
+	node_cast_expr_t *node = malloc(sizeof(node_cast_expr_t));
+	if(tokens.value[*i].type != token_op_left_paren) {
+		*node = (node_cast_expr_t) {
+			.type = node_unary_expr,
+			.unary_expr_node = parse_unary_expr(tokens, i)
+		};
+		return node;
+	}
+	++*i;
+	if(!identifier_is_type(tokens.value[*i])) {
+		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+		exit(1);
+	}
+	++*i;
+	consume(token_op_right_paren);
+	*node = (node_cast_expr_t) {
+		.type = node_cast_expr,
+		.cast_expr_node = parse_cast_expr(tokens, i)
+	};
+	return node;
+}
+
 node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 	LOG(PRN_GRN, "start");
 	tree_offset++;
@@ -301,8 +342,8 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "mul_expr\n");
 	node_mul_expr_t *node = malloc(sizeof(node_mul_expr_t));
 	*node = (node_mul_expr_t) {
-		.type = node_post_expr,
-		.post_expr_node = parse_post_expr(tokens, i) 
+		.type = node_cast_expr,
+		.cast_expr_node = parse_cast_expr(tokens, i) 
 	};
 
 	while(1) {
@@ -315,7 +356,7 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.type = node_mul_expr,
 				.op = op_mul,
 				.lhs = tmp,
-				.rhs = parse_post_expr(tokens, i)
+				.rhs = parse_cast_expr(tokens, i)
 			};
 			continue;
 		}
@@ -327,7 +368,7 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.type = node_mul_expr,
 				.op = op_div,
 				.lhs = tmp,
-				.rhs = parse_post_expr(tokens, i)
+				.rhs = parse_cast_expr(tokens, i)
 			};
 			continue;
 		}
@@ -339,7 +380,7 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.type = node_mul_expr,
 				.op = op_mod,
 				.lhs = tmp,
-				.rhs = parse_post_expr(tokens, i)
+				.rhs = parse_cast_expr(tokens, i)
 			};
 			continue;
 		}
@@ -972,7 +1013,7 @@ node_init_declarator_t *parse_init_declarator(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "init_declarator\n");
 
 	node_init_declarator_t *node = malloc(sizeof(node_init_declarator_t));
-	expect(token_identifier);
+	consume(token_identifier);
 	if(tokens.value[*i].type != token_op_equals) {
 		*node = (node_init_declarator_t) {
 			.has_initializer = false,

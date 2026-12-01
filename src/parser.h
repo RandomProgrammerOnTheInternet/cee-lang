@@ -19,6 +19,8 @@ typedef enum node_type : u8 {
 	node_goto,
 	node_prim_expr,
 	node_post_expr,
+	node_unary_expr,
+	node_cast_expr,
 	node_mul_expr,
 	node_add_expr,
 	node_relat_expr,
@@ -54,6 +56,8 @@ typedef enum op_type : u8 {
 } op_type;
 
 typedef struct node_post_expr node_post_expr_t;
+typedef struct node_unary_expr node_unary_expr_t;
+typedef struct node_cast_expr node_cast_expr_t;
 typedef struct node_mul_expr node_mul_expr_t;
 typedef struct node_add_expr node_add_expr_t;
 typedef struct node_relat_expr node_relat_expr_t;
@@ -99,6 +103,7 @@ NEW_LIST(type_suffix_t);
 typedef struct type {
 	size_t size;
 	size_t align;
+	int rank; // for int promotion
 	bool has_prefixes;
 	LIST(type_prefix_t) prefixes;
 	bool has_suffixes;
@@ -122,6 +127,7 @@ typedef struct node_int_lit {
 
 typedef struct node_prim_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_int_lit_t *int_lit_node;
 		obj_t obj;
@@ -130,6 +136,7 @@ typedef struct node_prim_expr {
 
 typedef struct node_post_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_prim_expr_t *prim_expr_node;
 		struct {
@@ -139,20 +146,43 @@ typedef struct node_post_expr {
 	};
 } node_post_expr_t;
 
-typedef struct node_mul_expr {
+typedef struct node_unary_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_post_expr_t *post_expr_node;
 		struct {
 			op_type op;
+			node_unary_expr_t *unary_expr_node;
+		};
+	};
+} node_unary_expr_t;
+
+typedef struct node_cast_expr {
+	node_type type;
+	type_t typ;
+	union {
+		node_unary_expr_t *unary_expr_node;
+		node_cast_expr_t *cast_expr_node;
+	};
+} node_cast_expr_t;
+
+typedef struct node_mul_expr {
+	node_type type;
+	type_t typ;
+	union {
+		node_cast_expr_t *cast_expr_node;
+		struct {
+			op_type op;
 			node_mul_expr_t *lhs;
-			node_post_expr_t *rhs;
+			node_cast_expr_t *rhs;
 		};
 	};
 } node_mul_expr_t;
 
 typedef struct node_add_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_mul_expr_t *mul_expr_node;
 		struct {
@@ -165,6 +195,7 @@ typedef struct node_add_expr {
 
 typedef struct node_relat_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_add_expr_t *add_expr_node;
 		struct {
@@ -177,6 +208,7 @@ typedef struct node_relat_expr {
 
 typedef struct node_equal_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_relat_expr_t *relat_expr_node;
 		struct {
@@ -189,6 +221,7 @@ typedef struct node_equal_expr {
 
 typedef struct node_assign_expr {
 	node_type type;
+	type_t typ;
 	union {
 		node_equal_expr_t *equal_expr_node;
 		struct {
@@ -199,6 +232,7 @@ typedef struct node_assign_expr {
 } node_assign_expr_t;
 
 typedef struct node_expr {
+	type_t typ;
 	node_assign_expr_t *assign_expr_node;
 } node_expr_t;
 
@@ -335,6 +369,8 @@ obj_t parse_fn(LIST(token_t) tokens, size_t *i);
 node_expr_t *parse_expr(LIST(token_t) tokens, size_t *i);
 node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i);
 node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i);
+node_unary_expr_t *parse_unary_expr(LIST(token_t) tokens, size_t *i);
+node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i);
 node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i);
 node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i);
 node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i);

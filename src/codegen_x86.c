@@ -24,7 +24,6 @@ static void generate_equal_expr(node_equal_expr_t expr);
 static void generate_assign_expr(node_assign_expr_t node);
 static void generate_expr(node_expr_t expr);
 
-/* instructions */
 
 static inline char *var(size_t stack_offset, size_t size) {
 	char *str = malloc(24); // size of string (17) + extra for number digits (7 digits)
@@ -61,6 +60,34 @@ static inline char *prim_expr(node_prim_expr_t prim_expr_node) {
 		exit(1);
 	}
 }
+
+static inline char *reg_a(size_t size) {
+	switch(size) {
+	case 1:
+		return "al";
+	case 2:
+		return "ax";
+	case 4:
+		return "eax";
+	case 8:
+		return "rax";
+	}
+}
+
+static inline char *reg_c(size_t size) {
+	switch(size) {
+	case 1:
+		return "cl";
+	case 2:
+		return "cx";
+	case 4:
+		return "ecx";
+	case 8:
+		return "rcx";
+	}
+}
+
+/* instructions */
 
 static inline void push(char *s) {
 	print("\tpush %s\n", s);
@@ -239,7 +266,7 @@ void generate_declaration(node_declaration_t node) {
 	}
 	if(node.init_declarator_node->has_initializer) {
 		generate_assign_expr(*node.init_declarator_node->initializer_node);
-		mov(var(node.stack_offset, node.type.size), "eax");
+		mov(var(node.stack_offset, node.type.size), reg_a(node.type.size));
 	}
 	else {
 		mov(var(node.stack_offset, node.type.size), "0");
@@ -409,16 +436,44 @@ end:
 	LOG(PRN_YLW, "end");
 }
 
-void generate_mul_expr(node_mul_expr_t expr) {
+void generate_unary_expr(node_unary_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_mul_expr) {
+	if(expr.type != node_unary_expr) {
 		LOG(PRN_YLW, "expr.type == node_post_expr");
 		generate_post_expr(*expr.post_expr_node);
 		goto end;
 	}
+	LOG(PRN_YLW, "ERROR NOT IMPLEMENTED YET");
+	
+end:
+	LOG(PRN_YLW, "end");
+}
+
+void generate_cast_expr(node_cast_expr_t expr) {
+	LOG(PRN_YLW, "start");
+
+	if(expr.type != node_cast_expr) {
+		LOG(PRN_YLW, "expr.type == node_unary_expr");
+		generate_unary_expr(*expr.unary_expr_node);
+		goto end;
+	}
+	LOG(PRN_YLW, "expr.type == node_cast_expr");
+
+end:
+	LOG(PRN_YLW, "end");
+}
+
+void generate_mul_expr(node_mul_expr_t expr) {
+	LOG(PRN_YLW, "start");
+
+	if(expr.type != node_mul_expr) {
+		LOG(PRN_YLW, "expr.type == node_cast_expr");
+		generate_cast_expr(*expr.cast_expr_node);
+		goto end;
+	}
 	LOG(PRN_YLW, "expr.type == node_mul_expr");
-	generate_post_expr(*expr.rhs);
+	generate_cast_expr(*expr.rhs);
 	push("rax");
 	generate_mul_expr(*expr.lhs);
 	pop("rcx");
@@ -432,13 +487,11 @@ void generate_mul_expr(node_mul_expr_t expr) {
 		LOG(PRN_YLW, "op_div");
 		printf("sorry division and modulus doesnt work yet, x86 is weird\n");
 		exit(1);
-		idiv(prim_expr(*expr.rhs->prim_expr_node));
 		break;
 	case op_mod:
 		LOG(PRN_YLW, "op_mod");
 		printf("sorry division and modulus doesnt work yet, x86 is weird\n");
 		exit(1);
-		idiv(prim_expr(*expr.rhs->prim_expr_node));
 		mov("eax", "edx");
 		break;
 	default:
@@ -573,12 +626,11 @@ void generate_assign_expr(node_assign_expr_t node) {
 	}
 	else {
 		generate_equal_expr(*node.rhs);
-		mov(var(node.lhs.stack_offset, node.lhs.type.size), "eax");
+		mov(var(node.lhs.stack_offset, node.lhs.type.size), reg_a(node.lhs.type.size));
 	}
 
 	LOG(PRN_YLW, "end");
 }
-
 
 void generate_expr(node_expr_t expr) {
 	LOG(PRN_YLW, "start");
