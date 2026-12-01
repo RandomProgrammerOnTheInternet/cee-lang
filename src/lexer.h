@@ -6,7 +6,7 @@
 #include "ds.h"
 #include "util.h"
 
-enum token_type : u8 {
+enum token_kind : u8 {
 	token_keyword_auto = 0,
 	token_keyword_break,
 	token_keyword_case,
@@ -119,13 +119,13 @@ enum token_type : u8 {
 	token_op_left_curly_brace,
 	token_op_right_curly_brace,
 
-	token_type_count
+	token_kind_count
 };
 
 extern const char *token_table[];
 
 typedef struct token_t {
-	enum token_type type;
+	enum token_kind kind;
 	u64 line_num;
 	char *value;
 } token_t;

@@ -1,10 +1,10 @@
 #include "parser.h"
 
-#define peek(tok) tokens.value[*i + 1].type == tok
+#define peek(tok) tokens.value[*i + 1].kind == tok
 
 #define consume(tok) \
 do { \
-	if(tokens.value[*i].type != tok) { \
+	if(tokens.value[*i].kind != tok) { \
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value); \
 		exit(1); \
 	} \
@@ -54,7 +54,7 @@ LIST(node_base_t) parse(LIST(token_t) tokens) {
 
 	for(size_t i = 0; i < tokens.length; i++) {
 		LOG(PRN_GRN, "loop");
-		switch(tokens.value[i].type) {
+		switch(tokens.value[i].kind) {
 		case token_keyword_fn:
 			LOG(PRN_GRN, "detected fn %s", tokens.value[i + 1].value);
 			LIST_APPEND(base_node, ((node_base_t) {
@@ -79,7 +79,7 @@ node_int_lit_t *parse_int_lit(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "int_lit: %s\n", tokens.value[*i].value);
 	node_int_lit_t *node = malloc(sizeof(node_int_lit_t));
-	if(tokens.value[*i].type != token_int_literal) {
+	if(tokens.value[*i].kind != token_int_literal) {
 		LOG(PRN_GRN, "ERROR");
 	}
 	*node = (node_int_lit_t) {
@@ -116,7 +116,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	node_compound_statement_t *comp = parse_compound_statement(tokens, i);
 	size_t stack_offset = 0;
 	for(size_t j = 0; j < comp->block_item_nodes.length; j++) {
-		if(comp->block_item_nodes.value[j]->type == node_declaration) {
+		if(comp->block_item_nodes.value[j]->kind == node_declaration) {
 			stack_offset += comp->block_item_nodes.value[j]->declaration_node->stack_offset;
 		}
 	}
@@ -197,24 +197,24 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "prim_expr\n");
 	node_prim_expr_t *node = malloc(sizeof(node_prim_expr_t));
-	switch(tokens.value[*i].type) {
+	switch(tokens.value[*i].kind) {
 	case token_int_literal:
 		LOG(PRN_GRN, "int lit");
 		*node = (node_prim_expr_t) {
-			.type = node_int_lit,
+			.kind = node_int_lit,
 			.int_lit_node = parse_int_lit(tokens, i)
 		};
 		break;
 	case token_identifier:
 		if(identifier_is_var(tokens.value[*i])) {
 			*node = (node_prim_expr_t) {
-				.type = node_var,
+				.kind = node_var,
 				.obj = parse_var(tokens, i)
 			};
 		}
 		else if(identifier_is_fn(tokens.value[*i])) {
 			*node = (node_prim_expr_t) {
-				.type = node_fn_call,
+				.kind = node_fn_call,
 				.obj = parse_fn(tokens, i)
 			};
 		}
@@ -243,7 +243,7 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "post_expr\n");
 	node_post_expr_t *node = malloc(sizeof(node_post_expr_t));
 	*node = (node_post_expr_t) {
-		.type = node_prim_expr,
+		.kind = node_prim_expr,
 		.prim_expr_node = parse_prim_expr(tokens, i)
 	};
 	while(1) {
@@ -251,37 +251,37 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 		LOG(PRN_GRN, "loop: %s", tokens.value[*i - 1].value);
 		LOG(PRN_GRN, "loop: %s", tokens.value[*i].value);
 		LOG(PRN_GRN, "loop: %s", tokens.value[*i + 1].value);
-		if(tokens.value[*i].type == token_op_left_paren) {
-			LOG(PRN_GRN, "tokens.value[*i].type == token_op_left_paren");
+		if(tokens.value[*i].kind == token_op_left_paren) {
+			LOG(PRN_GRN, "tokens.value[*i].kind == token_op_left_paren");
 			++*i;
 			node_post_expr_t *tmp = malloc(sizeof(node_post_expr_t));
 			memcpy(tmp, node, sizeof(node_post_expr_t));
 			*node = (node_post_expr_t) {
-				.type = node_post_expr,
+				.kind = node_post_expr,
 				.op = op_fun,
 				.post_expr_node = tmp
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_plus_plus) {
-			LOG(PRN_GRN, "tokens.value[*i].type == token_op_plus_plus");
+		else if(tokens.value[*i].kind == token_op_plus_plus) {
+			LOG(PRN_GRN, "tokens.value[*i].kind == token_op_plus_plus");
 			++*i;
 			node_post_expr_t *tmp = malloc(sizeof(node_post_expr_t));
 			memcpy(tmp, node, sizeof(node_post_expr_t));
 			*node = (node_post_expr_t) {
-				.type = node_post_expr,
+				.kind = node_post_expr,
 				.op = op_inc,
 				.post_expr_node = tmp
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_minus_minus) {
-			LOG(PRN_GRN, "tokens.value[*i].type == token_op_minus_minus");
+		else if(tokens.value[*i].kind == token_op_minus_minus) {
+			LOG(PRN_GRN, "tokens.value[*i].kind == token_op_minus_minus");
 			++*i;
 			node_post_expr_t *tmp = malloc(sizeof(node_post_expr_t));
 			memcpy(tmp, node, sizeof(node_post_expr_t));
 			*node = (node_post_expr_t) {
-				.type = node_post_expr,
+				.kind = node_post_expr,
 				.op = op_dec,
 				.post_expr_node = tmp
 			};
@@ -302,7 +302,7 @@ node_unary_expr_t *parse_unary_expr(LIST(token_t) tokens, size_t *i) {
 	node_unary_expr_t *node = malloc(sizeof(node_unary_expr_t));
 	// TODO: add switch here
 	*node = (node_unary_expr_t) {
-		.type = node_post_expr,
+		.kind = node_post_expr,
 		.post_expr_node = parse_post_expr(tokens, i)
 	};
 	return node;
@@ -314,9 +314,9 @@ node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "cast_expr\n");
 	node_cast_expr_t *node = malloc(sizeof(node_cast_expr_t));
-	if(tokens.value[*i].type != token_op_left_paren) {
+	if(tokens.value[*i].kind != token_op_left_paren) {
 		*node = (node_cast_expr_t) {
-			.type = node_unary_expr,
+			.kind = node_unary_expr,
 			.unary_expr_node = parse_unary_expr(tokens, i)
 		};
 		return node;
@@ -329,7 +329,7 @@ node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
 	++*i;
 	consume(token_op_right_paren);
 	*node = (node_cast_expr_t) {
-		.type = node_cast_expr,
+		.kind = node_cast_expr,
 		.cast_expr_node = parse_cast_expr(tokens, i)
 	};
 	return node;
@@ -342,42 +342,42 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "mul_expr\n");
 	node_mul_expr_t *node = malloc(sizeof(node_mul_expr_t));
 	*node = (node_mul_expr_t) {
-		.type = node_cast_expr,
+		.kind = node_cast_expr,
 		.cast_expr_node = parse_cast_expr(tokens, i) 
 	};
 
 	while(1) {
 		++*i;
-		if(tokens.value[*i].type == token_op_asterisk) {
+		if(tokens.value[*i].kind == token_op_asterisk) {
 			++*i;
 			node_mul_expr_t *tmp = malloc(sizeof(node_mul_expr_t));
 			memcpy(tmp, node, sizeof(node_mul_expr_t));
 			*node = (node_mul_expr_t) {
-				.type = node_mul_expr,
+				.kind = node_mul_expr,
 				.op = op_mul,
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_slash) {
+		else if(tokens.value[*i].kind == token_op_slash) {
 			++*i;
 			node_mul_expr_t *tmp = malloc(sizeof(node_mul_expr_t));
 			memcpy(tmp, node, sizeof(node_mul_expr_t));
 			*node = (node_mul_expr_t) {
-				.type = node_mul_expr,
+				.kind = node_mul_expr,
 				.op = op_div,
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_percent) {
+		else if(tokens.value[*i].kind == token_op_percent) {
 			++*i;
 			node_mul_expr_t *tmp = malloc(sizeof(node_mul_expr_t));
 			memcpy(tmp, node, sizeof(node_mul_expr_t));
 			*node = (node_mul_expr_t) {
-				.type = node_mul_expr,
+				.kind = node_mul_expr,
 				.op = op_mod,
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
@@ -398,29 +398,29 @@ node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "add_expr\n");
 	node_add_expr_t *node = malloc(sizeof(node_add_expr_t));
 	*node = (node_add_expr_t) {
-		.type = node_mul_expr,
+		.kind = node_mul_expr,
 		.mul_expr_node = parse_mul_expr(tokens, i)
 	};
 	while(1) {
 		++*i;
-		if(tokens.value[*i].type == token_op_plus) {
+		if(tokens.value[*i].kind == token_op_plus) {
 			++*i;
 			node_add_expr_t *tmp = malloc(sizeof(node_add_expr_t));
 			memcpy(tmp, node, sizeof(node_add_expr_t));
 			*node = (node_add_expr_t) {
-				.type = node_add_expr,
+				.kind = node_add_expr,
 				.op = op_add,
 				.lhs = tmp,
 				.rhs = parse_mul_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_minus) {
+		else if(tokens.value[*i].kind == token_op_minus) {
 			++*i;
 			node_add_expr_t *tmp = malloc(sizeof(node_add_expr_t));
 			memcpy(tmp, node, sizeof(node_add_expr_t));
 			*node = (node_add_expr_t) {
-				.type = node_add_expr,
+				.kind = node_add_expr,
 				.op = op_sub,
 				.lhs = tmp,
 				.rhs = parse_mul_expr(tokens, i)
@@ -442,53 +442,53 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "relat_expr\n");
 	node_relat_expr_t *node = malloc(sizeof(node_relat_expr_t));
 	*node = (node_relat_expr_t) {
-		.type = node_add_expr,
+		.kind = node_add_expr,
 		.add_expr_node = parse_add_expr(tokens, i)
 	};
 	while(1) {
 		++*i;
-		if(tokens.value[*i].type == token_op_greater_than) {
+		if(tokens.value[*i].kind == token_op_greater_than) {
 			++*i;
 			node_relat_expr_t *tmp = malloc(sizeof(node_relat_expr_t));
 			memcpy(tmp, node, sizeof(node_relat_expr_t));
 			*node = (node_relat_expr_t) {
-				.type = node_relat_expr,
+				.kind = node_relat_expr,
 				.op = op_g,
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_greater_than_equal_to) {
+		else if(tokens.value[*i].kind == token_op_greater_than_equal_to) {
 			++*i;
 			node_relat_expr_t *tmp = malloc(sizeof(node_relat_expr_t));
 			memcpy(tmp, node, sizeof(node_relat_expr_t));
 			*node = (node_relat_expr_t) {
-				.type = node_relat_expr,
+				.kind = node_relat_expr,
 				.op = op_ge,
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_less_than) {
+		else if(tokens.value[*i].kind == token_op_less_than) {
 			++*i;
 			node_relat_expr_t *tmp = malloc(sizeof(node_relat_expr_t));
 			memcpy(tmp, node, sizeof(node_relat_expr_t));
 			*node = (node_relat_expr_t) {
-				.type = node_relat_expr,
+				.kind = node_relat_expr,
 				.op = op_l,
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_less_than_equal_to) {
+		else if(tokens.value[*i].kind == token_op_less_than_equal_to) {
 			++*i;
 			node_relat_expr_t *tmp = malloc(sizeof(node_relat_expr_t));
 			memcpy(tmp, node, sizeof(node_relat_expr_t));
 			*node = (node_relat_expr_t) {
-				.type = node_relat_expr,
+				.kind = node_relat_expr,
 				.op = op_le,
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
@@ -509,29 +509,29 @@ node_equal_expr_t *parse_equal_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "equal_expr\n");
 	node_equal_expr_t *node = malloc(sizeof(node_equal_expr_t));
 	*node = (node_equal_expr_t) {
-		.type = node_relat_expr,
+		.kind = node_relat_expr,
 		.relat_expr_node = parse_relat_expr(tokens, i)
 	};
 	while(1) {
 		++*i;
-		if(tokens.value[*i].type == token_op_equals_equals) {
+		if(tokens.value[*i].kind == token_op_equals_equals) {
 			++*i;
 			node_equal_expr_t *tmp = malloc(sizeof(node_equal_expr_t));
 			memcpy(tmp, node, sizeof(node_equal_expr_t));
 			*node = (node_equal_expr_t) {
-				.type = node_equal_expr,
+				.kind = node_equal_expr,
 				.op = op_equ,
 				.lhs = tmp,
 				.rhs = parse_relat_expr(tokens, i)
 			};
 			continue;
 		}
-		else if(tokens.value[*i].type == token_op_not_equals) {
+		else if(tokens.value[*i].kind == token_op_not_equals) {
 			++*i;
 			node_equal_expr_t *tmp = malloc(sizeof(node_equal_expr_t));
 			memcpy(tmp, node, sizeof(node_equal_expr_t));
 			*node = (node_equal_expr_t) {
-				.type = node_equal_expr,
+				.kind = node_equal_expr,
 				.op = op_neq,
 				.lhs = tmp,
 				.rhs = parse_relat_expr(tokens, i)
@@ -551,16 +551,16 @@ node_assign_expr_t *parse_assign_expr(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "assign_expr\n");
 	node_assign_expr_t *node = malloc(sizeof(node_assign_expr_t));
-	if(tokens.value[*i + 1].type != token_op_equals) {
-		node->type = node_equal_expr;
+	if(tokens.value[*i + 1].kind != token_op_equals) {
+		node->kind = node_equal_expr;
 		node->equal_expr_node = parse_equal_expr(tokens, i);
 		goto end;
 	}
-	node->type = node_assign_expr;
+	node->kind = node_assign_expr;
 	node->lhs = parse_var(tokens, i);
 	LOG(PRN_GRN, "set lhs");
 	++*i;
-	if(tokens.value[*i].type != token_op_equals) {
+	if(tokens.value[*i].kind != token_op_equals) {
 		LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 		exit(1);
 	}
@@ -599,12 +599,12 @@ node_goto_t *parse_goto(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "goto: %s\n", tokens.value[*i + 1].value);
 	++*i;
-	if(tokens.value[*i].type != token_identifier) {
+	if(tokens.value[*i].kind != token_identifier) {
 		LOG(PRN_GRN, "ERROR");
 		exit(1);
 	}
 	++*i;
-	if(tokens.value[*i].type != token_op_semicolon) {
+	if(tokens.value[*i].kind != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR");
 		exit(1);
 	}
@@ -632,7 +632,7 @@ node_compound_statement_t *parse_compound_statement(LIST(token_t) tokens, size_t
 
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
 	++*i;
-	while(tokens.value[*i].type != token_op_right_curly_brace) {
+	while(tokens.value[*i].kind != token_op_right_curly_brace) {
 		LOG(PRN_GRN, "loop %s", tokens.value[*i].value);
 		LIST_APPEND(node->block_item_nodes, parse_block_item(tokens, i));
 		++*i;
@@ -653,17 +653,17 @@ node_block_item_t *parse_block_item(LIST(token_t) tokens, size_t *i) {
 
 	node_block_item_t *node = malloc(sizeof(node_block_item_t));
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
-	switch(tokens.value[*i].type) {
+	switch(tokens.value[*i].kind) {
 	case token_keyword_char:
 	case token_keyword_int:
 		*node = (node_block_item_t) {
-			.type = node_declaration,
+			.kind = node_declaration,
 			.declaration_node = parse_declaration(tokens, i)
 		};
 		break;
 	default:
 		*node = (node_block_item_t) {
-			.type = node_statement,
+			.kind = node_statement,
 			.statement_node = parse_statement(tokens, i)
 		};
 		break;
@@ -681,30 +681,30 @@ node_if_t *parse_if(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "if\n");
 	node_if_t *node = malloc(sizeof(node_if_t));
 	++*i;
-	if(tokens.value[*i].type != token_op_left_paren) {
+	if(tokens.value[*i].kind != token_op_left_paren) {
 		LOG(PRN_GRN, "ERROR");
 		exit(1);
 	}
 	++*i;
 	node->expr_node = parse_expr(tokens, i);
 	++*i;
-	if(tokens.value[*i].type != token_op_right_paren) {
+	if(tokens.value[*i].kind != token_op_right_paren) {
 		LOG(PRN_GRN, "ERROR");
 		exit(1);
 	}
 	++*i;
 	node->if_branch = parse_statement(tokens, i);
 	++*i;
-	if(tokens.value[*i].type == token_keyword_else) {
+	if(tokens.value[*i].kind == token_keyword_else) {
 		++*i;
 		LOG(PRN_GRN, "detected else");
-		node->type = node_if_else;
+		node->kind = node_if_else;
 		node->else_branch = parse_statement(tokens, i);
 		goto end;
 	}
 	--*i;
 	LOG(PRN_GRN, "no else");
-	node->type = node_if;
+	node->kind = node_if;
 	
 end:
 	tree_offset--;
@@ -717,19 +717,19 @@ node_while_t *parse_while(LIST(token_t) tokens, size_t *i) {
 	tree_offset++;
 	print_offset();
 	node_while_t *node = malloc(sizeof(node_while_t));
-	if(tokens.value[*i].type == token_keyword_while) {
+	if(tokens.value[*i].kind == token_keyword_while) {
 		LOG(PRN_GRN, "while");
 		fprintf(tree, "while\n");
-		node->type = node_while;
+		node->kind = node_while;
 		++*i;
-		if(tokens.value[*i].type != token_op_left_paren) {
+		if(tokens.value[*i].kind != token_op_left_paren) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
 		++*i;
 		node->expr_node = parse_expr(tokens, i);
 		++*i;
-		if(tokens.value[*i].type != token_op_right_paren) {
+		if(tokens.value[*i].kind != token_op_right_paren) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
@@ -739,28 +739,28 @@ node_while_t *parse_while(LIST(token_t) tokens, size_t *i) {
 	else {
 		LOG(PRN_GRN, "do_while");
 		fprintf(tree, "do_while\n");
-		node->type = node_do_while;
+		node->kind = node_do_while;
 		++*i;
 		node->body = parse_statement(tokens, i);
 		++*i;
-		if(tokens.value[*i].type != token_keyword_while) {
+		if(tokens.value[*i].kind != token_keyword_while) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
 		++*i;
-		if(tokens.value[*i].type != token_op_left_paren) {
+		if(tokens.value[*i].kind != token_op_left_paren) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
 		++*i;
 		node->expr_node = parse_expr(tokens, i);
 		++*i;
-		if(tokens.value[*i].type != token_op_right_paren) {
+		if(tokens.value[*i].kind != token_op_right_paren) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
 		++*i;
-		if(tokens.value[*i].type != token_op_semicolon) {
+		if(tokens.value[*i].kind != token_op_semicolon) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
@@ -777,20 +777,20 @@ node_for_t *parse_for(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "for\n");
 	node_for_t *node = malloc(sizeof(node_for_t));
 	++*i;
-	if(tokens.value[*i].type != token_op_left_paren) {
+	if(tokens.value[*i].kind != token_op_left_paren) {
 		LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 		exit(1);
 	}
 	++*i;
-	if(tokens.value[*i].type == token_keyword_int) {
-		node->type = node_decl_for;
+	if(tokens.value[*i].kind == token_keyword_int) {
+		node->kind = node_decl_for;
 		node->declaration_node = parse_declaration(tokens, i);
 	}
 	else {
-		node->type = node_for;
+		node->kind = node_for;
 		node->expr1 = parse_expr(tokens, i);
 		++*i;
-		if(tokens.value[*i].type != token_op_semicolon) {
+		if(tokens.value[*i].kind != token_op_semicolon) {
 			LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 			exit(1);
 		}
@@ -798,13 +798,13 @@ node_for_t *parse_for(LIST(token_t) tokens, size_t *i) {
 	++*i;
 	node->expr2 = parse_expr(tokens, i);
 	++*i;
-	if(tokens.value[*i].type != token_op_semicolon) {
+	if(tokens.value[*i].kind != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 		exit(1);
 	}
 	++*i;
 	node->expr3 = parse_expr(tokens, i);
-	if(tokens.value[*i].type != token_op_right_paren) {
+	if(tokens.value[*i].kind != token_op_right_paren) {
 		LOG(PRN_GRN, "ERROR %s", tokens.value[*i].value);
 		exit(1);
 	}
@@ -827,7 +827,7 @@ node_return_t *parse_return(LIST(token_t) tokens, size_t *i) {
 		.expr_node = parse_expr(tokens, i)
 	};
 	++*i;
-	if(tokens.value[*i].type != token_op_semicolon) {
+	if(tokens.value[*i].kind != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR");
 	}
 
@@ -842,11 +842,11 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	fprintf(tree, "statement\n");
 	node_statement_t *node = malloc(sizeof(node_statement_t));
-	switch(tokens.value[*i].type) {
+	switch(tokens.value[*i].kind) {
 	case token_keyword_return:
 		LOG(PRN_GRN, "detected keyword return");
 		*node = (node_statement_t) {
-			.type = node_return,
+			.kind = node_return,
 			.return_node = parse_return(tokens, i)
 		};
 		tree_offset--;
@@ -855,7 +855,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_keyword_goto:
 		LOG(PRN_GRN, "detected keyword goto");
 		*node = (node_statement_t) {
-			.type = node_goto,
+			.kind = node_goto,
 			.goto_node = parse_goto(tokens, i)
 		};
 		tree_offset--;
@@ -864,7 +864,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_op_left_curly_brace:
 		LOG(PRN_GRN, "detected op_left_curly_brace");
 		*node = (node_statement_t) {
-			.type = node_compound_statement,
+			.kind = node_compound_statement,
 			.compound_statement_node = parse_compound_statement(tokens, i)
 		};
 		tree_offset--;
@@ -873,7 +873,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_keyword_if:
 		LOG(PRN_GRN, "detected keyword if");
 		*node = (node_statement_t) {
-			.type = node_if,
+			.kind = node_if,
 			.if_node = parse_if(tokens, i)
 		};
 		tree_offset--;
@@ -882,7 +882,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_keyword_while:
 		LOG(PRN_GRN, "detected keyword while");
 		*node = (node_statement_t) {
-			.type = node_while,
+			.kind = node_while,
 			.while_node = parse_while(tokens, i)
 		};
 		tree_offset--;
@@ -891,7 +891,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_keyword_do:
 		LOG(PRN_GRN, "detected keyword do");
 		*node = (node_statement_t) {
-			.type = node_while,
+			.kind = node_while,
 			.while_node = parse_while(tokens, i)
 		};
 		tree_offset--;
@@ -900,7 +900,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 	case token_keyword_for:
 		LOG(PRN_GRN, "detected keyword for");
 		*node = (node_statement_t) {
-			.type = node_for,
+			.kind = node_for,
 			.for_node = parse_for(tokens, i)
 		};
 		tree_offset--;
@@ -911,7 +911,7 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 		if(identifier_is_var(tokens.value[*i])) {
 			LOG(PRN_GRN, "identifier is var");
 			*node = (node_statement_t) {
-				.type = node_expr,
+				.kind = node_expr,
 				.expr_node = parse_expr(tokens, i)
 			};
 			tree_offset--;
@@ -920,16 +920,16 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 		else if(identifier_is_fn(tokens.value[*i])) {
 			LOG(PRN_GRN, "identifier is fn");
 			*node = (node_statement_t) {
-				.type = node_expr,
+				.kind = node_expr,
 				.expr_node = parse_expr(tokens, i)
 			};
 			tree_offset--;
 			return node;
 		}
-		else if(tokens.value[*i + 1].type == token_op_colon) {
+		else if(tokens.value[*i + 1].kind == token_op_colon) {
 			LOG(PRN_GRN, "identifier is label");
 			*node = (node_statement_t) {
-				.type = node_label,
+				.kind = node_label,
 				.label_node = parse_label(tokens, i)
 			};
 			tree_offset--;
@@ -955,7 +955,7 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 
 	node_declaration_t *node = malloc(sizeof(node_declaration_t));
 	type_t type;
-	switch(tokens.value[*i].type) {
+	switch(tokens.value[*i].kind) {
 	case token_keyword_char:
 		type = CHAR_TYPE;
 		break;
@@ -969,15 +969,15 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 	LOG(PRN_GRN, "char: %zu, int %zu", CHAR_TYPE.size, INT_TYPE.size);
 	++*i;
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
-	if(tokens.value[*i].type != token_identifier) {
-		LOG(PRN_GRN, "tokens.value[*i].type != token_identifier");
+	if(tokens.value[*i].kind != token_identifier) {
+		LOG(PRN_GRN, "tokens.value[*i].kind != token_identifier");
 		*node = (node_declaration_t) {
 			.has_init_declarator = false,
 			.type = type
 		};
 	}
 	else {
-		LOG(PRN_GRN, "tokens.value[*i].type == token_identifier");
+		LOG(PRN_GRN, "tokens.value[*i].kind == token_identifier");
 		stack_size += type.size;
 		*node = (node_declaration_t) {
 			.has_init_declarator = true,
@@ -996,7 +996,7 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 		LOG(PRN_GRN, "%zu", var.type.size);
 		LIST_APPEND(curr_scope.objs, var);
 	}
-	if(tokens.value[*i].type != token_op_semicolon) {
+	if(tokens.value[*i].kind != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
 		exit(1);
 	}
@@ -1014,7 +1014,7 @@ node_init_declarator_t *parse_init_declarator(LIST(token_t) tokens, size_t *i) {
 
 	node_init_declarator_t *node = malloc(sizeof(node_init_declarator_t));
 	consume(token_identifier);
-	if(tokens.value[*i].type != token_op_equals) {
+	if(tokens.value[*i].kind != token_op_equals) {
 		*node = (node_init_declarator_t) {
 			.has_initializer = false,
 			.token = tokens.value[*i - 1]
@@ -1068,7 +1068,7 @@ bool identifier_is_fn(token_t token) {
 
 bool identifier_is_type(token_t token) {
 	LOG(PRN_GRN, "start");
-	switch(token.type) {
+	switch(token.kind) {
 	case token_keyword_char: [[fallthrough]];
 	case token_keyword_int:
 		return true;

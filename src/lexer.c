@@ -127,20 +127,20 @@ token_t tokenize_identifier(char *str, u64 start, u64 *i) {
 		++*i;
 	}
 	char *buffer = substr(str, start, *i);
-	for(int j = 0; j < token_type_count - 1; j++) {
+	for(int j = 0; j < token_kind_count - 1; j++) {
 		if(!token_table[j]) {
 			break;
 		}
 		if(strcmp(buffer, token_table[j]) == 0) {
 			return (token_t) {
-				.type = j,
+				.kind = j,
 				.value = buffer,
 				.line_num = line_number
 			};
 		}
 	}
 	return (token_t) {
-		.type = token_identifier,
+		.kind = token_identifier,
 		.value = buffer,
 		.line_num = line_number
 	};
@@ -151,7 +151,7 @@ token_t tokenize_int_literal(char *str, u64 start, u64 *i) {
 		++*i;
 	}
 	return (token_t) {
-		.type = token_int_literal,
+		.kind = token_int_literal,
 		.value = substr(str, start, *i),
 		.line_num = line_number
 	};
@@ -170,7 +170,7 @@ token_t tokenize_char_literal(char *str, u64 start, u64 *i) {
 		exit(1);
 	}
 	return (token_t) {
-		.type = token_char_literal,
+		.kind = token_char_literal,
 		.value = substr(str, start, *i),
 		.line_num = line_number
 	};
@@ -182,7 +182,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_plus_equals,
+				.kind = token_op_plus_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -190,13 +190,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '+') {
 			++*i;
 			return (token_t) {
-				.type = token_op_plus_plus,
+				.kind = token_op_plus_plus,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_plus,
+			.kind = token_op_plus,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -205,7 +205,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_minus_equals,
+				.kind = token_op_minus_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -213,7 +213,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '-') {
 			++*i;
 			return (token_t) {
-				.type = token_op_minus_minus,
+				.kind = token_op_minus_minus,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -221,13 +221,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '>') {
 			++*i;
 			return (token_t) {
-				.type = token_op_arrow,
+				.kind = token_op_arrow,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_minus,
+			.kind = token_op_minus,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -236,13 +236,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_asterisk_equals,
+				.kind = token_op_asterisk_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_asterisk,
+			.kind = token_op_asterisk,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -251,13 +251,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_slash_equals,
+				.kind = token_op_slash_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_slash,
+			.kind = token_op_slash,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -266,13 +266,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_percent_equals,
+				.kind = token_op_percent_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_percent,
+			.kind = token_op_percent,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -281,7 +281,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_bitwise_and_equals,
+				.kind = token_op_bitwise_and_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -289,13 +289,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '&') {
 			++*i;
 			return (token_t) {
-				.type = token_op_boolean_and,
+				.kind = token_op_boolean_and,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_bitwise_and,
+			.kind = token_op_bitwise_and,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -304,7 +304,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_bitwise_or_equals,
+				.kind = token_op_bitwise_or_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -312,13 +312,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '|') {
 			++*i;
 			return (token_t) {
-				.type = token_op_boolean_or,
+				.kind = token_op_boolean_or,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_bitwise_or,
+			.kind = token_op_bitwise_or,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -327,13 +327,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_bitwise_xor_equals,
+				.kind = token_op_bitwise_xor_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_bitwise_xor,
+			.kind = token_op_bitwise_xor,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -342,7 +342,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_less_than_equal_to,
+				.kind = token_op_less_than_equal_to,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -350,7 +350,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '<' && str[*i + 1] == '=') {
 			*i += 2;
 			return (token_t) {
-				.type = token_op_bitshift_left_equals,
+				.kind = token_op_bitshift_left_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -358,13 +358,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '<') {
 			++*i;
 			return (token_t) {
-				.type = token_op_bitshift_left,
+				.kind = token_op_bitshift_left,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_less_than,
+			.kind = token_op_less_than,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -373,7 +373,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_greater_than_equal_to,
+				.kind = token_op_greater_than_equal_to,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -381,7 +381,7 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '>' && str[*i + 1] == '=') {
 			*i += 2;
 			return (token_t) {
-				.type = token_op_bitshift_right_equals,
+				.kind = token_op_bitshift_right_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
@@ -389,13 +389,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		else if(str[*i] == '>') {
 			++*i;
 			return (token_t) {
-				.type = token_op_bitshift_right,
+				.kind = token_op_bitshift_right,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_greater_than,
+			.kind = token_op_greater_than,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -404,13 +404,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_not_equals,
+				.kind = token_op_not_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_boolean_not,
+			.kind = token_op_boolean_not,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -419,13 +419,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '=') {
 			++*i;
 			return (token_t) {
-				.type = token_op_equals_equals,
+				.kind = token_op_equals_equals,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_equals,
+			.kind = token_op_equals,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -434,13 +434,13 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == '[') {
 			++*i;
 			return (token_t) {
-				.type = token_op_attr_begin,
+				.kind = token_op_attr_begin,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_left_bracket,
+			.kind = token_op_left_bracket,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
@@ -449,45 +449,45 @@ token_t tokenize_operator(char *str, u64 start, u64 *i) {
 		if(str[*i] == ']') {
 			++*i;
 			return (token_t) {
-				.type = token_op_attr_end,
+				.kind = token_op_attr_end,
 				.value = substr(str, start, *i),
 				.line_num = line_number
 			};
 		}
 		return (token_t) {
-			.type = token_op_right_bracket,
+			.kind = token_op_right_bracket,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
 		break;
 	case ';':
 		return (token_t) {
-			.type = token_op_semicolon,
+			.kind = token_op_semicolon,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
 		break;
 	case '{':
 		return (token_t) {
-			.type = token_op_left_curly_brace,
+			.kind = token_op_left_curly_brace,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
 		break;
 	case '}':
 		return (token_t) {
-			.type = token_op_right_curly_brace,
+			.kind = token_op_right_curly_brace,
 			.value = substr(str, start, *i),
 			.line_num = line_number
 		};
 		break;
 	default:
 		char *buffer = substr(str, start, *i);
-		for(int j = token_op_plus; j < token_type_count; j++) {
+		for(int j = token_op_plus; j < token_kind_count; j++) {
 			if(strcmp(buffer, token_table[j]) == 0) {
 				return (token_t) {
 					.value = buffer,
-					.type = j,
+					.kind = j,
 					.line_num = line_number
 				};
 			}

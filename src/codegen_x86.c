@@ -48,10 +48,10 @@ static inline char *var(size_t stack_offset, size_t size) {
 }
 
 static inline char *prim_expr(node_prim_expr_t prim_expr_node) {
-	if(prim_expr_node.type == node_int_lit) {
+	if(prim_expr_node.kind == node_int_lit) {
 		return prim_expr_node.int_lit_node->token.value;
 	}
-	else if(prim_expr_node.type == node_var) {
+	else if(prim_expr_node.kind == node_var) {
 		LOG(PRN_YLW, "%zu", prim_expr_node.obj.stack_offset);
 		return var(prim_expr_node.obj.stack_offset, prim_expr_node.obj.type.size);
 	}
@@ -193,7 +193,7 @@ void generate_fn_def(node_fn_def_t node) {
 
 void generate_statement(node_statement_t node) {
 	LOG(PRN_YLW, "start");
-	switch(node.type) {
+	switch(node.kind) {
 	case node_return:
 		LOG(PRN_YLW, "detected node_return");
 		generate_return(*node.return_node);
@@ -246,7 +246,7 @@ void generate_compound_statement(node_compound_statement_t node) {
 void generate_block_item(node_block_item_t node) {
 	LOG(PRN_YLW, "start");
 
-	switch(node.type) {
+	switch(node.kind) {
 	case node_declaration:
 		generate_declaration(*node.declaration_node);
 		break;
@@ -286,13 +286,13 @@ void generate_if(node_if_t node) {
 	print("\tje .Lif%zu\n", num);
 	generate_statement(*node.if_branch);
 
-	if(node.type == node_if_else) {
+	if(node.kind == node_if_else) {
 		print("\tjmp .Lif%zu\n", num + 1);
 	}
 
 	print(".Lif%zu:\n", num);
 	num++;
-	if(node.type == node_if_else) {
+	if(node.kind == node_if_else) {
 		generate_statement(*node.else_branch);
 		print(".Lif%zu:\n", num);
 		num++;
@@ -305,7 +305,7 @@ void generate_while(node_while_t node) {
 	LOG(PRN_YLW, "start");
 	static size_t num = 0;
 	LOG(PRN_YLW, "num = %zu", num);
-	if(node.type == node_while) {
+	if(node.kind == node_while) {
 		print(".Lwhile%zu:\n", num);
 		generate_expr(*node.expr_node);
 		test("eax", "eax");
@@ -332,7 +332,7 @@ void generate_for(node_for_t node) {
 	LOG(PRN_YLW, "start");
 	static size_t num = 0;
 	LOG(PRN_YLW, "num = %zu", num);
-	if(node.type == node_decl_for) {
+	if(node.kind == node_decl_for) {
 		generate_declaration(*node.declaration_node);
 	}
 	else {
@@ -383,7 +383,7 @@ void generate_goto(node_goto_t node) {
 
 void generate_prim_expr(node_prim_expr_t expr) {
 	LOG(PRN_YLW, "start");
-	switch(expr.type) {
+	switch(expr.kind) {
 	case node_int_lit:
 		LOG(PRN_YLW, "node_int_lit");
 		mov("eax", expr.int_lit_node->token.value);
@@ -398,7 +398,7 @@ void generate_prim_expr(node_prim_expr_t expr) {
 		print("\tlea rax, [rip + %s]\n", expr.obj.token.value);
 		break;
 	default:
-		LOG(PRN_YLW, "ERROR: %d", expr.type);
+		LOG(PRN_YLW, "ERROR: %d", expr.kind);
 		exit(1);
 	}
 	LOG(PRN_YLW, "end");
@@ -407,12 +407,12 @@ void generate_prim_expr(node_prim_expr_t expr) {
 void generate_post_expr(node_post_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_post_expr) {
-		LOG(PRN_YLW, "expr.type == node_prim_expr");
+	if(expr.kind != node_post_expr) {
+		LOG(PRN_YLW, "expr.kind == node_prim_expr");
 		generate_prim_expr(*expr.prim_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_post_expr");
+	LOG(PRN_YLW, "expr.kind == node_post_expr");
 	generate_post_expr(*expr.post_expr_node);
 	switch(expr.op) {
 	case op_fun:
@@ -439,8 +439,8 @@ end:
 void generate_unary_expr(node_unary_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_unary_expr) {
-		LOG(PRN_YLW, "expr.type == node_post_expr");
+	if(expr.kind != node_unary_expr) {
+		LOG(PRN_YLW, "expr.kind == node_post_expr");
 		generate_post_expr(*expr.post_expr_node);
 		goto end;
 	}
@@ -453,12 +453,12 @@ end:
 void generate_cast_expr(node_cast_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_cast_expr) {
-		LOG(PRN_YLW, "expr.type == node_unary_expr");
+	if(expr.kind != node_cast_expr) {
+		LOG(PRN_YLW, "expr.kind == node_unary_expr");
 		generate_unary_expr(*expr.unary_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_cast_expr");
+	LOG(PRN_YLW, "expr.kind == node_cast_expr");
 
 end:
 	LOG(PRN_YLW, "end");
@@ -467,12 +467,12 @@ end:
 void generate_mul_expr(node_mul_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_mul_expr) {
-		LOG(PRN_YLW, "expr.type == node_cast_expr");
+	if(expr.kind != node_mul_expr) {
+		LOG(PRN_YLW, "expr.kind == node_cast_expr");
 		generate_cast_expr(*expr.cast_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_mul_expr");
+	LOG(PRN_YLW, "expr.kind == node_mul_expr");
 	generate_cast_expr(*expr.rhs);
 	push("rax");
 	generate_mul_expr(*expr.lhs);
@@ -506,12 +506,12 @@ end:
 void generate_add_expr(node_add_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_add_expr) {
-		LOG(PRN_YLW, "expr.type == node_mul_expr");
+	if(expr.kind != node_add_expr) {
+		LOG(PRN_YLW, "expr.kind == node_mul_expr");
 		generate_mul_expr(*expr.mul_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_add_expr");
+	LOG(PRN_YLW, "expr.kind == node_add_expr");
 	generate_mul_expr(*expr.rhs);
 	push("rax");
 	generate_add_expr(*expr.lhs);
@@ -538,12 +538,12 @@ end:
 void generate_relat_expr(node_relat_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_relat_expr) {
-		LOG(PRN_YLW, "expr.type == node_add_expr");
+	if(expr.kind != node_relat_expr) {
+		LOG(PRN_YLW, "expr.kind == node_add_expr");
 		generate_add_expr(*expr.add_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_relat_expr");
+	LOG(PRN_YLW, "expr.kind == node_relat_expr");
 	generate_add_expr(*expr.rhs);
 	push("rax");
 	generate_relat_expr(*expr.lhs);
@@ -586,12 +586,12 @@ end:
 void generate_equal_expr(node_equal_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(expr.type != node_equal_expr) {
-		LOG(PRN_YLW, "expr.type == node_relat_expr");
+	if(expr.kind != node_equal_expr) {
+		LOG(PRN_YLW, "expr.kind == node_relat_expr");
 		generate_relat_expr(*expr.relat_expr_node);
 		goto end;
 	}
-	LOG(PRN_YLW, "expr.type == node_equal_expr");
+	LOG(PRN_YLW, "expr.kind == node_equal_expr");
 	generate_relat_expr(*expr.rhs);
 	push("rax");
 	generate_equal_expr(*expr.lhs);
@@ -621,7 +621,7 @@ end:
 void generate_assign_expr(node_assign_expr_t node) {
 	LOG(PRN_YLW, "start");
 
-	if(node.type == node_equal_expr) {
+	if(node.kind == node_equal_expr) {
 		generate_equal_expr(*node.equal_expr_node);
 	}
 	else {

@@ -7,7 +7,7 @@
 #include "util.h"
 #include "lexer.h"
 
-typedef enum node_type : u8 {
+typedef enum node_kind : u8 {
 	node_base = 0,
 	node_return,
 	node_int_lit,
@@ -36,9 +36,9 @@ typedef enum node_type : u8 {
 	node_declaration,
 	node_init_declarator,
 	node_param_declaration
-} node_type;
+} node_kind;
 
-typedef enum op_type : u8 {
+typedef enum op_kind : u8 {
 	op_add = 0,
 	op_sub,
 	op_mul,
@@ -53,7 +53,7 @@ typedef enum op_type : u8 {
 	op_le,
 	op_inc,
 	op_dec,
-} op_type;
+} op_kind;
 
 typedef struct node_post_expr node_post_expr_t;
 typedef struct node_unary_expr node_unary_expr_t;
@@ -78,23 +78,23 @@ typedef enum base_type {
 	type_union,
 } base_type;
 
-typedef enum prefix_type {
+typedef enum prefix_kind {
 	prefix_static,
 	prefix_const,
-} prefix_type;
+} prefix_kind;
 
 typedef struct type_prefix {
-	prefix_type type;
+	prefix_kind kind;
 } type_prefix_t;
 NEW_LIST(type_prefix_t);
 
-typedef enum suffix_type {
+typedef enum suffix_kind {
 	suffix_ptr,
 	suffix_array,
-} suffix_type;
+} suffix_kind;
 
 typedef struct type_suffix {
-	suffix_type type;
+	suffix_kind kind;
 	bool has_assign_expr_node;
 	node_assign_expr_t *assign_expr_node;
 } type_suffix_t;
@@ -126,8 +126,8 @@ typedef struct node_int_lit {
 /* ===| EXPRESSIONS |=== */
 
 typedef struct node_prim_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_int_lit_t *int_lit_node;
 		obj_t obj;
@@ -135,32 +135,32 @@ typedef struct node_prim_expr {
 } node_prim_expr_t;
 
 typedef struct node_post_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_prim_expr_t *prim_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_post_expr_t *post_expr_node;
 		};
 	};
 } node_post_expr_t;
 
 typedef struct node_unary_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_post_expr_t *post_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_unary_expr_t *unary_expr_node;
 		};
 	};
 } node_unary_expr_t;
 
 typedef struct node_cast_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_unary_expr_t *unary_expr_node;
 		node_cast_expr_t *cast_expr_node;
@@ -168,12 +168,12 @@ typedef struct node_cast_expr {
 } node_cast_expr_t;
 
 typedef struct node_mul_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_cast_expr_t *cast_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_mul_expr_t *lhs;
 			node_cast_expr_t *rhs;
 		};
@@ -181,12 +181,12 @@ typedef struct node_mul_expr {
 } node_mul_expr_t;
 
 typedef struct node_add_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_mul_expr_t *mul_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_add_expr_t *lhs;
 			node_mul_expr_t *rhs;
 		};
@@ -194,12 +194,12 @@ typedef struct node_add_expr {
 } node_add_expr_t;
 
 typedef struct node_relat_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_add_expr_t *add_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_relat_expr_t *lhs;
 			node_add_expr_t *rhs;
 		};
@@ -207,12 +207,12 @@ typedef struct node_relat_expr {
 } node_relat_expr_t;
 
 typedef struct node_equal_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_relat_expr_t *relat_expr_node;
 		struct {
-			op_type op;
+			op_kind op;
 			node_equal_expr_t *lhs;
 			node_relat_expr_t *rhs;
 		};
@@ -220,8 +220,8 @@ typedef struct node_equal_expr {
 } node_equal_expr_t;
 
 typedef struct node_assign_expr {
-	node_type type;
-	type_t typ;
+	node_kind kind;
+	type_t type;
 	union {
 		node_equal_expr_t *equal_expr_node;
 		struct {
@@ -232,7 +232,7 @@ typedef struct node_assign_expr {
 } node_assign_expr_t;
 
 typedef struct node_expr {
-	type_t typ;
+	type_t type;
 	node_assign_expr_t *assign_expr_node;
 } node_expr_t;
 
@@ -287,20 +287,20 @@ typedef struct node_goto {
 } node_goto_t;
 
 typedef struct node_if {
-	node_type type;
+	node_kind kind;
 	node_expr_t *expr_node;
 	node_statement_t *if_branch;
 	node_statement_t *else_branch;
 } node_if_t;
 
 typedef struct node_while {
-	node_type type;
+	node_kind kind;
 	node_expr_t *expr_node;
 	node_statement_t *body;
 } node_while_t;
 
 typedef struct node_for {
-	node_type type;
+	node_kind kind;
 	node_declaration_t *declaration_node;
 	node_expr_t *expr1;
 	node_expr_t *expr2;
@@ -309,7 +309,7 @@ typedef struct node_for {
 } node_for_t;
 
 typedef struct node_statement {
-	node_type type;
+	node_kind kind;
 	union {
 		node_return_t *return_node;
 		node_label_t *label_node;
@@ -323,7 +323,7 @@ typedef struct node_statement {
 } node_statement_t;
 
 typedef struct node_block_item {
-	node_type type;
+	node_kind kind;
 	union {
 		node_statement_t *statement_node;
 		node_declaration_t *declaration_node;
