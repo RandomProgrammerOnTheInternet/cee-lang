@@ -103,7 +103,6 @@ NEW_LIST(type_suffix_t);
 typedef struct type {
 	size_t size;
 	size_t align;
-	int rank; // for int promotion
 	bool has_prefixes;
 	LIST(type_prefix_t) prefixes;
 	bool has_suffixes;
@@ -394,5 +393,6 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i);
 bool identifier_is_var(token_t token);
 bool identifier_is_fn(token_t token);
 bool identifier_is_type(token_t token);
+bool same_type(type_t t1, type_t t2);
 
 #endif // PARSER_H

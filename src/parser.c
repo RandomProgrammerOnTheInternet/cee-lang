@@ -20,7 +20,6 @@ size_t tree_offset = 0;
 const type_t CHAR_TYPE = (type_t) {
 	.size = 1,
 	.align = 1,
-	.rank = 1,
 	.has_prefixes = false,
 	.has_suffixes = false,
 	.base = type_char
@@ -29,7 +28,6 @@ const type_t CHAR_TYPE = (type_t) {
 const type_t INT_TYPE = (type_t) {
 	.size = 4,
 	.align = 4,
-	.rank = 3,
 	.has_prefixes = false,
 	.has_suffixes = false,
 	.base = type_int
@@ -202,6 +200,7 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 		LOG(PRN_GRN, "int lit");
 		*node = (node_prim_expr_t) {
 			.kind = node_int_lit,
+			.type = INT_TYPE,
 			.int_lit_node = parse_int_lit(tokens, i)
 		};
 		break;
@@ -211,6 +210,7 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 				.kind = node_var,
 				.obj = parse_var(tokens, i)
 			};
+			node->type = node->obj.type;
 		}
 		else if(identifier_is_fn(tokens.value[*i])) {
 			*node = (node_prim_expr_t) {
@@ -246,6 +246,7 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_prim_expr,
 		.prim_expr_node = parse_prim_expr(tokens, i)
 	};
+	node->type = node->prim_expr_node->type;
 	while(1) {
 		++*i;
 		LOG(PRN_GRN, "loop: %s", tokens.value[*i - 1].value);
@@ -261,6 +262,7 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 				.op = op_fun,
 				.post_expr_node = tmp
 			};
+			node->type = node->post_expr_node->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_plus_plus) {
@@ -273,6 +275,7 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 				.op = op_inc,
 				.post_expr_node = tmp
 			};
+			node->type = node->post_expr_node->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_minus_minus) {
@@ -285,6 +288,7 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 				.op = op_dec,
 				.post_expr_node = tmp
 			};
+			node->type = node->post_expr_node->type;
 			continue;
 		}
 		--*i;
@@ -305,6 +309,7 @@ node_unary_expr_t *parse_unary_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_post_expr,
 		.post_expr_node = parse_post_expr(tokens, i)
 	};
+	node->type = node->post_expr_node->type;
 	return node;
 }
 
@@ -315,21 +320,36 @@ node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "cast_expr\n");
 	node_cast_expr_t *node = malloc(sizeof(node_cast_expr_t));
 	if(tokens.value[*i].kind != token_op_left_paren) {
+		LOG(PRN_GRN, "node.kind != cast_expr");
 		*node = (node_cast_expr_t) {
 			.kind = node_unary_expr,
 			.unary_expr_node = parse_unary_expr(tokens, i)
 		};
+		node->type = node->unary_expr_node->type;
 		return node;
 	}
+	LOG(PRN_GRN, "node.kind == cast_expr");
 	++*i;
 	if(!identifier_is_type(tokens.value[*i])) {
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
 		exit(1);
 	}
+	type_t type;
+	switch(tokens.value[*i].kind) {
+	case token_keyword_char:
+		type = CHAR_TYPE;
+		break;
+	case token_keyword_int:
+		type = INT_TYPE;
+		break;
+	default:
+		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+	}
 	++*i;
 	consume(token_op_right_paren);
 	*node = (node_cast_expr_t) {
 		.kind = node_cast_expr,
+		.type = type,
 		.cast_expr_node = parse_cast_expr(tokens, i)
 	};
 	return node;
@@ -345,6 +365,7 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_cast_expr,
 		.cast_expr_node = parse_cast_expr(tokens, i) 
 	};
+	node->type = node->cast_expr_node->type;
 
 	while(1) {
 		++*i;
@@ -358,6 +379,11 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_slash) {
@@ -370,6 +396,11 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_percent) {
@@ -382,6 +413,11 @@ node_mul_expr_t *parse_mul_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_cast_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		--*i;
@@ -401,6 +437,7 @@ node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_mul_expr,
 		.mul_expr_node = parse_mul_expr(tokens, i)
 	};
+	node->type = node->mul_expr_node->type;
 	while(1) {
 		++*i;
 		if(tokens.value[*i].kind == token_op_plus) {
@@ -413,6 +450,11 @@ node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_mul_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_minus) {
@@ -425,6 +467,11 @@ node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_mul_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 
@@ -445,6 +492,7 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_add_expr,
 		.add_expr_node = parse_add_expr(tokens, i)
 	};
+	node->type = node->add_expr_node->type;
 	while(1) {
 		++*i;
 		if(tokens.value[*i].kind == token_op_greater_than) {
@@ -457,6 +505,11 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_greater_than_equal_to) {
@@ -469,6 +522,11 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_less_than) {
@@ -481,6 +539,11 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_less_than_equal_to) {
@@ -493,6 +556,11 @@ node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_add_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		tree_offset--;
@@ -512,6 +580,7 @@ node_equal_expr_t *parse_equal_expr(LIST(token_t) tokens, size_t *i) {
 		.kind = node_relat_expr,
 		.relat_expr_node = parse_relat_expr(tokens, i)
 	};
+	node->type = node->relat_expr_node->type;
 	while(1) {
 		++*i;
 		if(tokens.value[*i].kind == token_op_equals_equals) {
@@ -524,6 +593,11 @@ node_equal_expr_t *parse_equal_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_relat_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		else if(tokens.value[*i].kind == token_op_not_equals) {
@@ -536,6 +610,11 @@ node_equal_expr_t *parse_equal_expr(LIST(token_t) tokens, size_t *i) {
 				.lhs = tmp,
 				.rhs = parse_relat_expr(tokens, i)
 			};
+			if(!same_type(node->lhs->type, node->rhs->type)) {
+				LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+				exit(1);
+			}
+			node->type = node->lhs->type;
 			continue;
 		}
 		tree_offset--;
@@ -554,6 +633,7 @@ node_assign_expr_t *parse_assign_expr(LIST(token_t) tokens, size_t *i) {
 	if(tokens.value[*i + 1].kind != token_op_equals) {
 		node->kind = node_equal_expr;
 		node->equal_expr_node = parse_equal_expr(tokens, i);
+		node->type = node->equal_expr_node->type;
 		goto end;
 	}
 	node->kind = node_assign_expr;
@@ -567,6 +647,11 @@ node_assign_expr_t *parse_assign_expr(LIST(token_t) tokens, size_t *i) {
 	++*i;
 	node->rhs = parse_equal_expr(tokens, i);
 	LOG(PRN_GRN, "rhs set");
+	if(!same_type(node->lhs.type, node->rhs->type)) {
+		LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+		exit(1);
+	}
+	node->type = node->lhs.type;
 	++*i;
 
 end:
@@ -574,8 +659,6 @@ end:
 	LOG(PRN_GRN, "end");
 	return node;
 }
-
-
 
 node_label_t *parse_label(LIST(token_t) tokens, size_t *i) {
 	LOG(PRN_GRN, "start");
@@ -966,7 +1049,6 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
 		exit(1);
 	}
-	LOG(PRN_GRN, "char: %zu, int %zu", CHAR_TYPE.size, INT_TYPE.size);
 	++*i;
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
 	if(tokens.value[*i].kind != token_identifier) {
@@ -991,6 +1073,11 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 			.token = node->init_declarator_node->token,
 			.type = type
 		};
+		if(node->init_declarator_node->has_initializer
+			&& !same_type(type, node->init_declarator_node->initializer_node->type)) {
+			LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+			exit(1);
+		}
 		LOG(PRN_GRN, "%s", var.token.value);
 		LOG(PRN_GRN, "%zu", var.stack_offset);
 		LOG(PRN_GRN, "%zu", var.type.size);
@@ -1074,4 +1161,33 @@ bool identifier_is_type(token_t token) {
 		return true;
 	}
 	return false;
+}
+
+bool same_type(type_t t1, type_t t2) {
+	if(t1.size != t2.size || t1.align != t2.align
+		|| t1.has_prefixes != t2.has_prefixes
+		|| t1.has_suffixes != t2.has_suffixes
+		|| t1.base != t2.base) {
+		return false;
+	}
+	if(!t1.has_prefixes) {
+		goto check_suffixes;
+	}
+	LOG(PRN_GRN, "ERROR PREFIXES NOT IMPLEMENTED");
+	exit(1);
+check_suffixes:
+	if(!t1.has_suffixes) {
+		goto check_members;
+	}
+	LOG(PRN_GRN, "ERROR SUFFIXES NOT IMPLEMENTED");
+	exit(1);
+check_members:
+	if(t1.base != type_struct && t1.base != type_union) {
+		goto end;
+	}
+	LOG(PRN_GRN, "ERROR STRUCTS/UNIONS NOT IMPLEMENTED");
+	exit(1);
+	
+end:
+	return true;
 }
