@@ -24,7 +24,6 @@ static void generate_equal_expr(node_equal_expr_t expr);
 static void generate_assign_expr(node_assign_expr_t node);
 static void generate_expr(node_expr_t expr);
 
-
 static inline char *var(size_t stack_offset, size_t size) {
 	char *str = malloc(24); // size of string (17) + extra for number digits (7 digits)
 	switch(size) {
@@ -111,6 +110,10 @@ static inline void mov(char *dest, char *src) {
 
 static inline void movzx(char *dest, char *src) {
 	print("\tmovzx %s, %s\n", dest, src);
+}
+
+static inline void movsx(char *dest, char *src) {
+	print("\tmovsx %s, %s\n", dest, src);
 }
 
 static inline void cmp(char *lhs, char *rhs) {
@@ -391,7 +394,7 @@ void generate_prim_expr(node_prim_expr_t expr) {
 	case node_var:
 		LOG(PRN_YLW, "node_var");
 		LOG(PRN_YLW, "%zu", expr.obj.stack_offset);
-		mov("eax", var(expr.obj.stack_offset, expr.obj.type.size));
+		mov(reg_a(expr.obj.type.size), var(expr.obj.stack_offset, expr.obj.type.size));
 		break;
 	case node_fn_call:
 		LOG(PRN_YLW, "node_fn_call");
@@ -459,6 +462,17 @@ void generate_cast_expr(node_cast_expr_t expr) {
 		goto end;
 	}
 	LOG(PRN_YLW, "expr.kind == node_cast_expr");
+	generate_cast_expr(*expr.cast_expr_node);
+	if(expr.type.size < expr.cast_expr_node->type.size) {
+		LOG(PRN_YLW, "cast is smaller");
+	}
+	else if(expr.type.size > expr.cast_expr_node->type.size) {
+		LOG(PRN_YLW, "cast is bigger");
+		movsx(reg_a(expr.type.size), reg_a(expr.cast_expr_node->type.size));
+	}
+	else {
+		LOG(PRN_YLW, "cast is same");
+	}
 
 end:
 	LOG(PRN_YLW, "end");
