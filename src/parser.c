@@ -89,6 +89,22 @@ node_int_lit_t *parse_int_lit(LIST(token_t) tokens, size_t *i) {
 	return node;
 }
 
+node_char_lit_t *parse_char_lit(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "char_lit: %s\n", tokens.value[*i].value);
+	
+	node_char_lit_t *node = malloc(sizeof(node_char_lit_t));
+	*node = (node_char_lit_t) {
+		.token = tokens.value[*i]
+	};
+
+	tree_offset--;
+	LOG(PRN_GRN, "end");
+	return node;
+}
+
 node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	LOG(PRN_GRN, "start");
 	tree_offset++;
@@ -202,6 +218,14 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 			.kind = node_int_lit,
 			.type = INT_TYPE,
 			.int_lit_node = parse_int_lit(tokens, i)
+		};
+		break;
+	case token_char_literal:
+		LOG(PRN_GRN, "char lit");
+		*node = (node_prim_expr_t) {
+			.kind = node_char_lit,
+			.type = CHAR_TYPE,
+			.char_lit_node = parse_char_lit(tokens, i)
 		};
 		break;
 	case token_identifier:

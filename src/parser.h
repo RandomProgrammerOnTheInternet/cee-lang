@@ -11,6 +11,7 @@ typedef enum node_kind : u8 {
 	node_base = 0,
 	node_return,
 	node_int_lit,
+	node_char_lit,
 	node_var,
 	node_expr,
 	node_statement,
@@ -122,6 +123,10 @@ typedef struct node_int_lit {
 	token_t token;
 } node_int_lit_t;
 
+typedef struct node_char_lit {
+	token_t token;
+} node_char_lit_t;
+
 /* ===| EXPRESSIONS |=== */
 
 typedef struct node_prim_expr {
@@ -129,6 +134,7 @@ typedef struct node_prim_expr {
 	type_t type;
 	union {
 		node_int_lit_t *int_lit_node;
+		node_char_lit_t *char_lit_node;
 		obj_t obj;
 	};
 } node_prim_expr_t;
@@ -361,6 +367,7 @@ extern LIST(scope_t) scopes;
 
 LIST(node_base_t) parse(LIST(token_t) tokens);
 node_int_lit_t *parse_int_lit(LIST(token_t) tokens, size_t *i);
+node_char_lit_t *parse_char_lit(LIST(token_t) tokens, size_t *i);
 node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i);
 obj_t parse_var(LIST(token_t) tokens, size_t *i);
 obj_t parse_fn(LIST(token_t) tokens, size_t *i);

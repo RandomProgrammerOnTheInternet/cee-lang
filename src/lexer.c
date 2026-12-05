@@ -159,16 +159,17 @@ token_t tokenize_int_literal(char *str, u64 start, u64 *i) {
 
 token_t tokenize_char_literal(char *str, u64 start, u64 *i) {
 	if(str[*i] == '\\') {
-		printf("\\ detected\n");
+		LOG(PRN_RED, "\\ detected");
 		++*i;
 	}
-	printf("292 %c\n", str[*i]);
+	LOG(PRN_RED, "%c", str[*i]);
 	++*i;
-	printf("294 %c\n", str[*i]);
+	LOG(PRN_RED, "%c", str[*i]);
 	if(str[*i] != '\'') {
-		printf("\nerror invalid char lit\n");
+		LOG(PRN_RED, "ERROR invalid char lit\n");
 		exit(1);
 	}
+	++*i;
 	return (token_t) {
 		.kind = token_char_literal,
 		.value = substr(str, start, *i),
@@ -527,6 +528,13 @@ LIST(token_t) tokenize(char *str) {
 			u64 start = i;
 			i++;
 			LIST_APPEND(tokens, tokenize_int_literal(str, start, &i));
+			i--;
+		}
+		else if(str[i] == '\'') {
+			LOG(PRN_RED, "detected char lit");
+			u64 start = i;
+			i++;
+			LIST_APPEND(tokens, tokenize_char_literal(str, start, &i));
 			i--;
 		}
 		// operators

@@ -384,12 +384,60 @@ void generate_goto(node_goto_t node) {
 	LOG(PRN_YLW, "end");
 }
 
+void generate_char_lit(node_char_lit_t node) {
+	if(node.token.value[1] != '\\') {
+		char buf[4];
+		sprintf(buf, "%hhd", node.token.value[1]);
+		mov("al", buf);
+		return;
+	}
+	switch(node.token.value[2]) {
+	case 'a':
+		mov("al", "7");
+		return;
+	case 'b':
+		mov("al", "8");
+		return;
+	case 'f':
+		mov("al", "12");
+		return;
+	case 'n':
+		mov("al", "10");
+		return;
+	case 'r':
+		mov("al", "13");
+		return;
+	case 't':
+		mov("al", "9");
+		return;
+	case 'v':
+		mov("al", "11");
+		return;
+	case '\\':
+		mov("al", "92");
+		return;
+	case '\'':
+		mov("al", "39");
+		return;
+	case '"':
+		mov("al", "34");
+		return;
+	default:
+		LOG(PRN_YLW, "ERROR INVALID ESCAPE SEQUENCE: %c", node.token.value[2]);
+		exit(1);
+	}
+}
+
 void generate_prim_expr(node_prim_expr_t expr) {
 	LOG(PRN_YLW, "start");
 	switch(expr.kind) {
 	case node_int_lit:
 		LOG(PRN_YLW, "node_int_lit");
 		mov("eax", expr.int_lit_node->token.value);
+		break;
+	case node_char_lit:
+		LOG(PRN_YLW, "node_char_lit");
+		generate_char_lit(*expr.char_lit_node);
 		break;
 	case node_var:
 		LOG(PRN_YLW, "node_var");
