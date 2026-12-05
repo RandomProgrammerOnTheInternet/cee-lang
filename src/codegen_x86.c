@@ -448,6 +448,10 @@ void generate_prim_expr(node_prim_expr_t expr) {
 		LOG(PRN_YLW, "node_fn_call");
 		print("\tlea rax, [rip + %s]\n", expr.obj.token.value);
 		break;
+	case node_expr:
+		LOG(PRN_YLW, "node_expr");
+		generate_expr(*expr.expr_node);
+		break;
 	default:
 		LOG(PRN_YLW, "ERROR: %d", expr.kind);
 		exit(1);

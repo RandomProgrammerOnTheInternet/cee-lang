@@ -199,6 +199,7 @@ node_expr_t *parse_expr(LIST(token_t) tokens, size_t *i) {
 	fprintf(tree, "expr\n");
 	node_expr_t *node = malloc(sizeof(node_expr_t));
 	node->assign_expr_node = parse_assign_expr(tokens, i);
+	node->type = node->assign_expr_node->type;
 
 	tree_offset--;
 	LOG(PRN_GRN, "end");
@@ -246,6 +247,18 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 			LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
 			exit(1);
 		}
+		break;
+	case token_op_left_paren:
+		LOG(PRN_RED, "expr");
+		++*i;
+		*node = (node_prim_expr_t) {
+			.kind = node_expr,
+			.expr_node = parse_expr(tokens, i)
+		};
+		++*i;
+		consume(token_op_right_paren);
+		node->type = node->expr_node->type;
+		--*i;
 		break;
 	default:
 		for(size_t j = *i - 5; j <= *i + 5; j++) {
@@ -334,6 +347,8 @@ node_unary_expr_t *parse_unary_expr(LIST(token_t) tokens, size_t *i) {
 		.post_expr_node = parse_post_expr(tokens, i)
 	};
 	node->type = node->post_expr_node->type;
+	tree_offset--;
+	LOG(PRN_GRN, "end");
 	return node;
 }
 
@@ -350,14 +365,23 @@ node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
 			.unary_expr_node = parse_unary_expr(tokens, i)
 		};
 		node->type = node->unary_expr_node->type;
+		tree_offset--;
+		LOG(PRN_GRN, "end");
 		return node;
 	}
-	LOG(PRN_GRN, "node.kind == cast_expr");
-	++*i;
-	if(!identifier_is_type(tokens.value[*i])) {
-		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
-		exit(1);
+	if(!identifier_is_type(tokens.value[*i + 1])) {
+		LOG(PRN_GRN, "node.kind != cast_expr");
+		*node = (node_cast_expr_t) {
+			.kind = node_unary_expr,
+			.unary_expr_node = parse_unary_expr(tokens, i)
+		};
+		node->type = node->unary_expr_node->type;
+		tree_offset--;
+		LOG(PRN_GRN, "end");
+		return node;
 	}
+	++*i;
+	LOG(PRN_GRN, "node.kind == cast_expr");
 	type_t type;
 	switch(tokens.value[*i].kind) {
 	case token_keyword_char:
@@ -376,6 +400,8 @@ node_cast_expr_t *parse_cast_expr(LIST(token_t) tokens, size_t *i) {
 		.type = type,
 		.cast_expr_node = parse_cast_expr(tokens, i)
 	};
+	tree_offset--;
+	LOG(PRN_GRN, "end");
 	return node;
 }
 
@@ -1099,7 +1125,8 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 		};
 		if(node->init_declarator_node->has_initializer
 			&& !same_type(type, node->init_declarator_node->initializer_node->type)) {
-			LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+			LOG(PRN_GRN, "ERROR DIFFERENT TYPES: %zu %zu", type.size,
+			node->init_declarator_node->initializer_node->type.size);
 			exit(1);
 		}
 		LOG(PRN_GRN, "%s", var.token.value);

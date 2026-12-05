@@ -56,6 +56,8 @@ typedef enum op_kind : u8 {
 	op_dec,
 } op_kind;
 
+typedef struct node_expr node_expr_t;
+
 typedef struct node_post_expr node_post_expr_t;
 typedef struct node_unary_expr node_unary_expr_t;
 typedef struct node_cast_expr node_cast_expr_t;
@@ -135,6 +137,7 @@ typedef struct node_prim_expr {
 	union {
 		node_int_lit_t *int_lit_node;
 		node_char_lit_t *char_lit_node;
+		node_expr_t *expr_node;
 		obj_t obj;
 	};
 } node_prim_expr_t;
