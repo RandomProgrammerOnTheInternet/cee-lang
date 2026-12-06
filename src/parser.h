@@ -369,6 +369,7 @@ typedef struct node_base {
 NEW_LIST(obj_t);
 typedef struct scope {
 	LIST(obj_t) objs;
+	obj_t fn;
 } scope_t;
 
 NEW_LIST(scope_t);

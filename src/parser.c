@@ -111,7 +111,19 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	print_offset();
 	stack_size = 0;
 	++*i;
-	consume(token_keyword_int);
+	type_t type;
+	switch(tokens.value[*i].kind) {
+	case token_keyword_char:
+		type = CHAR_TYPE;
+		break;
+	case token_keyword_int:
+		type = INT_TYPE;
+		break;
+	default:
+		LOG(PRN_GRN, "ERROR INVALID FUNCTION TYPE: %s", tokens.value[*i].value);
+		exit(1);
+	}
+	++*i;
 	fprintf(tree, "fn: %s\n", tokens.value[*i].value);
 	if(identifier_is_fn(tokens.value[*i]) || identifier_is_var(tokens.value[*i])) {
 		LOG(PRN_GRN, "ERROR");
@@ -120,7 +132,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	obj_t fn;
 	fn.is_fn = true;
 	fn.token = tokens.value[*i];
-	fn.type = INT_TYPE;
+	fn.type = type;
 	++*i;
 	consume(token_op_left_paren);
 	consume(token_op_right_paren);
@@ -129,6 +141,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	LIST_APPEND(curr_scope.objs, fn);
 	node_fn_def_t *fn_def = malloc(sizeof(node_fn_def_t));
 	node_compound_statement_t *comp = parse_compound_statement(tokens, i);
+	LOG(PRN_GRN, "scopes.length = %zu", scopes.length);
 	size_t stack_offset = 0;
 	for(size_t j = 0; j < comp->block_item_nodes.length; j++) {
 		if(comp->block_item_nodes.value[j]->kind == node_declaration) {
@@ -238,7 +251,7 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 			};
 			node->type = node->obj.type;
 		}
-		else(identifier_is_fn(tokens.value[*i])) {
+		else if(identifier_is_fn(tokens.value[*i])) {
 			*node = (node_prim_expr_t) {
 				.kind = node_fn_call,
 				.obj = parse_fn(tokens, i)
@@ -1000,6 +1013,10 @@ node_return_t *parse_return(LIST(token_t) tokens, size_t *i) {
 	*node = (node_return_t) {
 		.expr_node = parse_expr(tokens, i)
 	};
+	if(!same_type(node->expr_node->type, scopes.value[0].objs.value[scopes.value[0].objs.length - 1].type)) {
+		LOG(PRN_GRN, "ERROR DIFFERENT TYPES");
+		exit(1);
+	}
 	++*i;
 	if(tokens.value[*i].kind != token_op_semicolon) {
 		LOG(PRN_GRN, "ERROR");
