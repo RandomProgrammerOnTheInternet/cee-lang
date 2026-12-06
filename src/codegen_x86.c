@@ -4,6 +4,11 @@
 
 FILE *asm_file = NULL;
 
+static const char *arg_reg8[] =  {"dil", "sil",  "dl",  "cl", "r8b", "r9b"};
+static const char *arg_reg16[] = { "di",  "si",  "dx",  "cx", "r8w", "r9w"};
+static const char *arg_reg32[] = {"edi", "esi", "edx", "ecx", "r8d", "r9d"};
+static const char *arg_reg64[] = {"rdi", "rsi", "rdx", "rcx",  "r8",  "r9"};
+
 static void generate_fn_def(node_fn_def_t node);
 static void generate_statement(node_statement_t node);
 static void generate_compound_statement(node_compound_statement_t node);
@@ -21,7 +26,8 @@ static void generate_mul_expr(node_mul_expr_t expr);
 static void generate_add_expr(node_add_expr_t expr);
 static void generate_relat_expr(node_relat_expr_t expr);
 static void generate_equal_expr(node_equal_expr_t expr);
-static void generate_assign_expr(node_assign_expr_t node);
+static void generate_assign_expr(node_assign_expr_t expr);
+static void generate_arg_expr_list(node_arg_expr_list_t expr);
 static void generate_expr(node_expr_t expr);
 
 static inline char *var(size_t stack_offset, size_t size) {
@@ -472,6 +478,11 @@ void generate_post_expr(node_post_expr_t expr) {
 	switch(expr.op) {
 	case op_fun:
 		LOG(PRN_YLW, "op_fun");
+		push("rax");
+		if(expr.has_arg_expr_list) {
+			generate_arg_expr_list(*expr.arg_expr_list_node);
+		}
+		pop("rax");
 		call("rax");
 		break;
 	case op_inc:
@@ -684,18 +695,29 @@ end:
 	LOG(PRN_YLW, "end");
 }
 
-void generate_assign_expr(node_assign_expr_t node) {
+void generate_assign_expr(node_assign_expr_t expr) {
 	LOG(PRN_YLW, "start");
 
-	if(node.kind == node_equal_expr) {
-		generate_equal_expr(*node.equal_expr_node);
+	if(expr.kind == node_equal_expr) {
+		generate_equal_expr(*expr.equal_expr_node);
 	}
 	else {
-		generate_equal_expr(*node.rhs);
-		mov(var(node.lhs.stack_offset, node.lhs.type.size), reg_a(node.lhs.type.size));
+		generate_equal_expr(*expr.rhs);
+		mov(var(expr.lhs.stack_offset, expr.lhs.type.size), reg_a(expr.lhs.type.size));
 	}
 
 	LOG(PRN_YLW, "end");
+}
+
+void generate_arg_expr_list(node_arg_expr_list_t expr) {
+	LOG(PRN_YLW, "start");
+
+	for(int i = 0; i < expr.assign_expr_nodes.length; i++) {
+		generate_assign_expr(*expr.assign_expr_nodes.value[i]);
+		mov(arg_reg64[i], "rax");
+	}
+
+	LOG(PRN_YLW, "start");
 }
 
 void generate_expr(node_expr_t expr) {

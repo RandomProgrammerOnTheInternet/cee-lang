@@ -36,7 +36,8 @@ typedef enum node_kind : u8 {
 	node_fn_call,
 	node_declaration,
 	node_init_declarator,
-	node_param_declaration
+	node_param_declaration,
+	node_arg_expr_list,
 } node_kind;
 
 typedef enum op_kind : u8 {
@@ -56,8 +57,6 @@ typedef enum op_kind : u8 {
 	op_dec,
 } op_kind;
 
-typedef struct node_expr node_expr_t;
-
 typedef struct node_post_expr node_post_expr_t;
 typedef struct node_unary_expr node_unary_expr_t;
 typedef struct node_cast_expr node_cast_expr_t;
@@ -66,6 +65,8 @@ typedef struct node_add_expr node_add_expr_t;
 typedef struct node_relat_expr node_relat_expr_t;
 typedef struct node_equal_expr node_equal_expr_t;
 typedef struct node_assign_expr node_assign_expr_t;
+typedef struct node_arg_expr_list node_arg_expr_list_t;
+typedef struct node_expr node_expr_t;
 typedef struct node_compound_statement node_compound_statement_t;
 typedef struct node_member_declaration node_member_declaration_t;
 typedef node_member_declaration_t* node_member_decl_ptr;
@@ -146,10 +147,12 @@ typedef struct node_post_expr {
 	node_kind kind;
 	type_t type;
 	union {
-		node_prim_expr_t *prim_expr_node;
+			node_prim_expr_t *prim_expr_node;
 		struct {
 			op_kind op;
 			node_post_expr_t *post_expr_node;
+			bool has_arg_expr_list;
+			node_arg_expr_list_t *arg_expr_list_node;
 		};
 	};
 } node_post_expr_t;
@@ -238,6 +241,12 @@ typedef struct node_assign_expr {
 		};
 	};
 } node_assign_expr_t;
+
+typedef node_assign_expr_t* node_assign_expr_ptr;
+NEW_LIST(node_assign_expr_ptr);
+typedef struct node_arg_expr_list {
+	LIST(node_assign_expr_ptr) assign_expr_nodes;
+} node_arg_expr_list_t;
 
 typedef struct node_expr {
 	type_t type;
@@ -385,6 +394,7 @@ node_add_expr_t *parse_add_expr(LIST(token_t) tokens, size_t *i);
 node_relat_expr_t *parse_relat_expr(LIST(token_t) tokens, size_t *i);
 node_equal_expr_t *parse_equal_expr(LIST(token_t) tokens, size_t *i);
 node_assign_expr_t *parse_assign_expr(LIST(token_t) tokens, size_t *i);
+node_arg_expr_list_t *parse_arg_expr_list(LIST(token_t) tokens, size_t *i);
 
 node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i);
 node_init_declarator_t *parse_init_declarator(LIST(token_t) tokens, size_t *i);

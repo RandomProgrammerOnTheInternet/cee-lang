@@ -120,6 +120,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	obj_t fn;
 	fn.is_fn = true;
 	fn.token = tokens.value[*i];
+	fn.type = INT_TYPE;
 	++*i;
 	consume(token_op_left_paren);
 	consume(token_op_right_paren);
@@ -138,7 +139,7 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 		.has_parameter_list = false,
 		.token = fn.token,
 		.stack_offset = stack_offset,
-		.compound_statement_node = comp
+		.compound_statement_node = comp,
 	};
 
 	tree_offset--;
@@ -237,11 +238,12 @@ node_prim_expr_t *parse_prim_expr(LIST(token_t) tokens, size_t *i) {
 			};
 			node->type = node->obj.type;
 		}
-		else if(identifier_is_fn(tokens.value[*i])) {
+		else(identifier_is_fn(tokens.value[*i])) {
 			*node = (node_prim_expr_t) {
 				.kind = node_fn_call,
 				.obj = parse_fn(tokens, i)
 			};
+			node->type = node->obj.type;
 		}
 		else {
 			LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
@@ -299,6 +301,13 @@ node_post_expr_t *parse_post_expr(LIST(token_t) tokens, size_t *i) {
 				.op = op_fun,
 				.post_expr_node = tmp
 			};
+			if(tokens.value[*i].kind == token_op_right_paren) {
+				node->has_arg_expr_list = false;
+			}
+			else {
+				node->has_arg_expr_list = true;
+				node->arg_expr_list_node = parse_arg_expr_list(tokens, i);
+			}
 			node->type = node->post_expr_node->type;
 			continue;
 		}
@@ -705,6 +714,38 @@ node_assign_expr_t *parse_assign_expr(LIST(token_t) tokens, size_t *i) {
 	++*i;
 
 end:
+	tree_offset--;
+	LOG(PRN_GRN, "end");
+	return node;
+}
+
+node_arg_expr_list_t *parse_arg_expr_list(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "arg_expr_list\n");
+	node_arg_expr_list_t *node = malloc(sizeof(node_arg_expr_list_t));
+	INIT_LIST(node->assign_expr_nodes, 0);
+
+	while(1) {
+		LOG(PRN_GRN, "loop");
+		LIST_APPEND(node->assign_expr_nodes, parse_assign_expr(tokens, i));
+		if(node->assign_expr_nodes.length > 6) {
+			LOG(PRN_GRN, "ERROR max arg count is 6");
+			exit(1);
+		}
+		++*i;
+		if(tokens.value[*i].kind == token_op_comma) {
+			++*i;
+		}
+		else if(tokens.value[*i].kind == token_op_right_paren) {
+			break;
+		}
+		else {
+			LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+			exit(1);
+		}
+	}
 	tree_offset--;
 	LOG(PRN_GRN, "end");
 	return node;
