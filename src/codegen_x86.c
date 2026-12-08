@@ -5,7 +5,7 @@
 FILE *asm_file = NULL;
 
 static const char *arg_reg8[] =  {"dil", "sil",  "dl",  "cl", "r8b", "r9b"};
-static const char *arg_reg16[] = { "di",  "si",  "dx",  "cx", "r8w", "r9w"};
+static const char *arg_reg16[] = { "di",  "si",  "dx",  "bx", "r8w", "r9w"};
 static const char *arg_reg32[] = {"edi", "esi", "edx", "ecx", "r8d", "r9d"};
 static const char *arg_reg64[] = {"rdi", "rsi", "rdx", "rcx",  "r8",  "r9"};
 
@@ -52,16 +52,18 @@ static inline char *var(size_t stack_offset, size_t size) {
 	return str;
 }
 
-static inline char *prim_expr(node_prim_expr_t prim_expr_node) {
-	if(prim_expr_node.kind == node_int_lit) {
-		return prim_expr_node.int_lit_node->token.value;
-	}
-	else if(prim_expr_node.kind == node_var) {
-		LOG(PRN_YLW, "%zu", prim_expr_node.obj.stack_offset);
-		return var(prim_expr_node.obj.stack_offset, prim_expr_node.obj.type.size);
-	}
-	else {
-		LOG(PRN_YLW, "ERROR");
+static inline const char *arg_reg(int arg, size_t size) {
+	switch(size) {
+	case 1:
+		return arg_reg8[arg];
+	case 2:
+		return arg_reg16[arg];
+	case 4:
+		return arg_reg32[arg];
+	case 8:
+		return arg_reg64[arg];
+	default:
+		LOG(PRN_GRN, "ERROR: %zu", size);
 		exit(1);
 	}
 }
@@ -79,16 +81,16 @@ static inline char *reg_a(size_t size) {
 	}
 }
 
-static inline char *reg_c(size_t size) {
+static inline char *reg_b(size_t size) {
 	switch(size) {
 	case 1:
-		return "cl";
+		return "bl";
 	case 2:
-		return "cx";
+		return "bx";
 	case 4:
-		return "ecx";
+		return "ebx";
 	case 8:
-		return "rcx";
+		return "rbx";
 	}
 }
 
@@ -195,6 +197,13 @@ void generate_fn_def(node_fn_def_t node) {
 	print("\tpush rbp\n");
 	print("\tmov rbp, rsp\n");
 	print("\tsub rsp, %zu\n", node.stack_offset);
+	if(node.has_param_list) {
+		for(size_t i = 0; i < node.params->params.length; i++) {
+			mov(var(node.params->params.value[i]->stack_offset,
+				           node.params->params.value[i]->type.size),
+				           arg_reg(i, node.params->params.value[i]->type.size));
+		}
+	}
 	generate_compound_statement(*node.compound_statement_node);
 
 	LOG(PRN_YLW, "end");
@@ -553,12 +562,12 @@ void generate_mul_expr(node_mul_expr_t expr) {
 	generate_cast_expr(*expr.rhs);
 	push("rax");
 	generate_mul_expr(*expr.lhs);
-	pop("rcx");
+	pop("rbx");
 	
 	switch(expr.op) {
 	case op_mul:
 		LOG(PRN_YLW, "op_mul");
-		imul("eax", "ecx");
+		imul("eax", "ebx");
 		break;
 	case op_div:
 		LOG(PRN_YLW, "op_div");
@@ -592,16 +601,16 @@ void generate_add_expr(node_add_expr_t expr) {
 	generate_mul_expr(*expr.rhs);
 	push("rax");
 	generate_add_expr(*expr.lhs);
-	pop("rcx");
+	pop("rbx");
 
 	switch(expr.op) {
 	case op_add:
 		LOG(PRN_YLW, "op_add");
-		add("eax", "ecx");
+		add("eax", "ebx");
 		break;
 	case op_sub:
 		LOG(PRN_YLW, "op_sub");
-		sub("eax", "ecx");
+		sub("eax", "ebx");
 		break;
 	default:
 		LOG(PRN_YLW, "ERROR: %d", expr.op);
@@ -624,30 +633,30 @@ void generate_relat_expr(node_relat_expr_t expr) {
 	generate_add_expr(*expr.rhs);
 	push("rax");
 	generate_relat_expr(*expr.lhs);
-	pop("rcx");
+	pop("rbx");
 
 	switch(expr.op) {
 	case op_g:
 		LOG(PRN_YLW, "op_g");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		setg("al");
 		movzx("eax", "al");
 		goto end;
 	case op_ge:
 		LOG(PRN_YLW, "op_ge");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		setge("al");
 		movzx("eax", "al");
 		goto end;
 	case op_l:
 		LOG(PRN_YLW, "op_l");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		setl("al");
 		movzx("eax", "al");
 		goto end;
 	case op_le:
 		LOG(PRN_YLW, "op_le");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		setle("al");
 		movzx("eax", "al");
 		goto end;
@@ -676,13 +685,13 @@ void generate_equal_expr(node_equal_expr_t expr) {
 	switch(expr.op) {
 	case op_equ:
 		LOG(PRN_YLW, "op_equ");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		sete("al");
 		movzx("eax", "al");
 		break;
 	case op_neq:
 		LOG(PRN_YLW, "op_neq");
-		cmp("eax", "ecx");
+		cmp("eax", "ebx");
 		setne("al");
 		movzx("eax", "al");
 		break;

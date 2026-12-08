@@ -37,6 +37,7 @@ typedef enum node_kind : u8 {
 	node_declaration,
 	node_init_declarator,
 	node_param_declaration,
+	node_param_list,
 	node_arg_expr_list,
 } node_kind;
 
@@ -115,9 +116,12 @@ typedef struct type {
 	LIST(node_member_decl_ptr) member_declaration_nodes;
 } type_t;
 
+typedef struct node_param_list node_param_list_t;
 typedef struct obj {
 	type_t type;
 	bool is_fn;
+	bool is_arg;
+	node_param_list_t *params;
 	token_t token;
 	size_t stack_offset;
 } obj_t;
@@ -259,6 +263,7 @@ typedef struct node_init_declarator node_init_declarator_t;
 typedef struct node_param_declaration node_param_declaration_t;
 typedef node_param_declaration_t* node_param_decl_ptr;
 NEW_LIST(node_param_decl_ptr);
+typedef struct node_param_list node_param_list_t;
 
 // functions and variables
 typedef struct node_declaration {
@@ -280,8 +285,14 @@ typedef struct node_member_declaration {
 } node_member_declaration_t;
 
 typedef struct node_param_declaration {
+	type_t type;
+	size_t stack_offset;
 	token_t token;
 } node_param_declaration_t;
+
+typedef struct node_param_list {
+	LIST(node_param_decl_ptr) params;
+} node_param_list_t;
 
 /* ===| STATEMENTS |=== */
 
@@ -354,11 +365,11 @@ typedef struct node_compound_statement {
 /* ===| EXTERNAL DEFINITIONS |=== */
 
 typedef struct node_fn_def {
-	bool has_parameter_list;
+	bool has_param_list;
 	type_t type;
 	token_t token;
 	size_t stack_offset;
-	LIST(node_param_decl_ptr) parameter_declaration_nodes;
+	node_param_list_t *params;
 	node_compound_statement_t *compound_statement_node;
 } node_fn_def_t;
 
@@ -399,6 +410,7 @@ node_arg_expr_list_t *parse_arg_expr_list(LIST(token_t) tokens, size_t *i);
 
 node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i);
 node_init_declarator_t *parse_init_declarator(LIST(token_t) tokens, size_t *i);
+node_param_list_t *parse_param_list(LIST(token_t) tokens, size_t *i);
 node_param_declaration_t *parse_param_declaration(LIST(token_t) tokens, size_t *i);
 
 node_label_t *parse_label(LIST(token_t) tokens, size_t *i);

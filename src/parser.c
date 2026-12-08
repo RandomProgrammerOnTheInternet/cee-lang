@@ -39,6 +39,17 @@ void print_offset() {
 	}
 }
 
+static inline void add_scope() {
+	scope_t scope;
+	INIT_LIST(scope.objs, curr_scope.objs.length);
+	memcpy(scope.objs.value, curr_scope.objs.value, curr_scope.objs.length * sizeof(obj_t));
+	LIST_APPEND(scopes, scope);
+}
+
+static inline void remove_scope() {
+	LIST_ADD(scopes, -1);
+}
+
 LIST(node_base_t) parse(LIST(token_t) tokens) {
 	LOG(PRN_GRN, "start");
 	LIST(node_base_t) base_node;
@@ -131,33 +142,134 @@ node_fn_def_t *parse_fn_def(LIST(token_t) tokens, size_t *i) {
 	}
 	obj_t fn;
 	fn.is_fn = true;
+	fn.is_arg = false;
 	fn.token = tokens.value[*i];
 	fn.type = type;
 	++*i;
 	consume(token_op_left_paren);
-	consume(token_op_right_paren);
+	bool has_param_list;
+	node_param_list_t *params;
+	if(tokens.value[*i].kind == token_op_right_paren) {
+		LOG(PRN_GRN, "no args");
+		++*i;
+		has_param_list = false;
+	}
+	else {
+		LOG(PRN_GRN, "yes args");
+		has_param_list = true;
+		params = parse_param_list(tokens, i);
+		fn.params = params;
+		consume(token_op_right_paren);
+	}
 	consume(token_op_left_curly_brace);
 	--*i;
 	LIST_APPEND(curr_scope.objs, fn);
 	node_fn_def_t *fn_def = malloc(sizeof(node_fn_def_t));
-	node_compound_statement_t *comp = parse_compound_statement(tokens, i);
-	LOG(PRN_GRN, "scopes.length = %zu", scopes.length);
+	add_scope();
 	size_t stack_offset = 0;
+	if(has_param_list) {
+		for(size_t j = 0; j < params->params.length; j++) {
+			stack_size += params->params.value[j]->type.size;
+			obj_t var = (obj_t) {
+				.is_fn = false,
+				.is_arg = true,
+				.token = params->params.value[j]->token,
+				.type = params->params.value[j]->type,
+				.stack_offset = params->params.value[j]->stack_offset,
+			};
+			LIST_APPEND(curr_scope.objs, var);
+			stack_offset += var.stack_offset;
+		}
+	}
+	node_compound_statement_t *comp = parse_compound_statement(tokens, i);
+	remove_scope();
+	LOG(PRN_GRN, "scopes.length = %zu", scopes.length);
 	for(size_t j = 0; j < comp->block_item_nodes.length; j++) {
 		if(comp->block_item_nodes.value[j]->kind == node_declaration) {
 			stack_offset += comp->block_item_nodes.value[j]->declaration_node->stack_offset;
 		}
 	}
 	*fn_def = (node_fn_def_t) {
-		.has_parameter_list = false,
+		.has_param_list = has_param_list,
 		.token = fn.token,
 		.stack_offset = stack_offset,
 		.compound_statement_node = comp,
+		.params = params,
 	};
 
 	tree_offset--;
 	LOG(PRN_GRN, "end");
 	return fn_def;
+}
+
+node_param_list_t *parse_param_list(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "param_list\n");
+	node_param_list_t *node = malloc(sizeof(node_param_list_t));
+	INIT_LIST(node->params, 0);
+
+	while(1) {
+		LOG(PRN_GRN, "loop");
+		LIST_APPEND(node->params, parse_param_declaration(tokens, i));
+		if(node->params.length > 6) {
+			LOG(PRN_GRN, "ERROR max arg count is 6");
+			exit(1);
+		}
+		++*i;
+		if(tokens.value[*i].kind == token_op_comma) {
+			++*i;
+		}
+		else if(tokens.value[*i].kind == token_op_right_paren) {
+			break;
+		}
+		else {
+			LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+			exit(1);
+		}
+	}
+
+	tree_offset--;
+	LOG(PRN_GRN, "end");
+	return node;
+}
+
+node_param_declaration_t *parse_param_declaration(LIST(token_t) tokens, size_t *i) {
+	LOG(PRN_GRN, "start");
+	tree_offset++;
+	print_offset();
+	fprintf(tree, "param_list\n");
+	node_param_declaration_t *node = malloc(sizeof(node_param_declaration_t));
+
+	type_t type;
+	switch(tokens.value[*i].kind) {
+	case token_keyword_char:
+		type = CHAR_TYPE;
+		break;
+	case token_keyword_int:
+		type = INT_TYPE;
+		break;
+	default:
+		LOG(PRN_GRN, "ERROR INVALID TYPE: %s", tokens.value[*i].value);
+		exit(1);
+	}
+	++*i;
+	if(tokens.value[*i].kind == token_op_right_paren
+								|| identifier_is_var(tokens.value[*i])) {
+		LOG(PRN_GRN, "ERROR: %s", tokens.value[*i].value);
+		exit(1);
+	}
+	stack_size += type.size;
+	*node = (node_param_declaration_t) {
+		.type = type,
+		.stack_offset = stack_size,
+		.token = tokens.value[*i]
+	};
+
+	tree_offset--;
+	LOG(PRN_GRN, "end");
+	return node;
 }
 
 obj_t parse_var(LIST(token_t) tokens, size_t *i) {
@@ -812,10 +924,6 @@ node_compound_statement_t *parse_compound_statement(LIST(token_t) tokens, size_t
 	fprintf(tree, "compound_statement\n");
 	node_compound_statement_t *node = malloc(sizeof(node_compound_statement_t));
 	INIT_LIST(node->block_item_nodes, 0);
-	scope_t scope;
-	INIT_LIST(scope.objs, curr_scope.objs.length);
-	memcpy(scope.objs.value, curr_scope.objs.value, curr_scope.objs.length * sizeof(obj_t));
-	LIST_APPEND(scopes, scope);
 
 	LOG(PRN_GRN, "%s", tokens.value[*i].value);
 	++*i;
@@ -825,7 +933,6 @@ node_compound_statement_t *parse_compound_statement(LIST(token_t) tokens, size_t
 		++*i;
 	}
 	LOG(PRN_GRN, "loop end");
-	LIST_ADD(scopes, -1); // remove scope
 
 	tree_offset--;
 	LOG(PRN_GRN, "end");
@@ -1054,10 +1161,12 @@ node_statement_t *parse_statement(LIST(token_t) tokens, size_t *i) {
 		return node;
 	case token_op_left_curly_brace:
 		LOG(PRN_GRN, "detected op_left_curly_brace");
+		add_scope();
 		*node = (node_statement_t) {
 			.kind = node_compound_statement,
 			.compound_statement_node = parse_compound_statement(tokens, i)
 		};
+		remove_scope();
 		tree_offset--;
 		LOG(PRN_GRN, "end left curly");
 		return node;
@@ -1178,6 +1287,7 @@ node_declaration_t *parse_declaration(LIST(token_t) tokens, size_t *i) {
 		obj_t var = (obj_t) {
 			.is_fn = false,
 			.stack_offset = stack_size,
+			.is_arg = false,
 			.token = node->init_declarator_node->token,
 			.type = type
 		};
